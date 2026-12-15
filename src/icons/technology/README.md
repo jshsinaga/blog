@@ -1,4 +1,4 @@
-These brand icons are from Simple Icons 16.34.0, distributed through
+Except for Motion and Pygame, these icons are from Simple Icons 16.34.0, distributed through
 `@iconify-json/simple-icons` 1.2.99 under CC0-1.0.
 
 Source: https://github.com/simple-icons/simple-icons
@@ -6,3 +6,28 @@ License: https://creativecommons.org/publicdomain/zero/1.0/
 
 Only the icons used by the portfolio are stored here. They are bundled as
 inline SVG by astro-icon; no external icon requests are needed.
+
+The monochrome Motion and Pygame marks come from [Devicon](https://github.com/devicons/devicon)
+via `@iconify-json/devicon` 1.2.91 and `@iconify-json/devicon-plain` 1.2.82 respectively.
+Motion uses `currentColor` to follow the site theme.
+
+The MIT License (MIT)
+
+Copyright (c) 2015 konpa
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { places, spacing } from './places';
 
 // All intersections share one plane. Screen-space derivatives keep distant
 // lines thin and fade them before they start aliasing near the horizon.
@@ -6,6 +7,7 @@ export function grid(scene: T.Scene) {
   const uniforms = {
     time: { value: 0 },
     dark: { value: 0 },
+    stops: { value: [] as number[] },
     player: { value: new T.Vector2() },
     motion: { value: 1 },
   };
@@ -24,6 +26,16 @@ export function grid(scene: T.Scene) {
       varying vec2 pos;
       uniform float time,dark,motion;
       uniform vec2 player;
+      uniform float stops[${places.length}];
+      const float spacing = ${spacing.toFixed(1)};
+      // Soft-edged dashes follow the center line and branch to each sheet.
+      float path(vec2 p, float end, vec2 pixel) {
+        float width = max(.032, pixel.x*.72);
+        float line = 1.-smoothstep(width*.25,width+pixel.x*.55,abs(p.x));
+        float dash = abs(fract(p.y + .5)-.5);
+        float mask = 1.-smoothstep(.22,.29+pixel.y*.45,dash);
+        return .26*line*mask*step(0.,p.y)*step(p.y,end);
+      }
       float hash(vec2 p){
         vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
         q+=dot(q,q.yzx+33.33);
@@ -55,6 +67,12 @@ export function grid(scene: T.Scene) {
         float radius=.016+power*.062;
         float node=1.-smoothstep(radius-edge,radius+edge,r);
         float ink=fade*(.109*line+node*(.19+power*.35)*min(1.,radius/edge));
+        vec2 pixel = unit*1.15;
+        float route = path(vec2(pos.x,-pos.y), spacing*${places.length.toFixed(1)}, pixel);
+        int stop = clamp(int(floor(-pos.y/spacing+.5)),1,${places.length});
+        float x = stops[stop-1];
+        float branch = path(vec2(pos.y+float(stop)*spacing, pos.x*sign(x)), abs(x), pixel.yx);
+        ink += (route+branch)*fade;
         float paper=mix(1.,.078,dark);
         gl_FragColor=vec4(vec3(paper+ink*mix(-1.,.86,dark)),1.);
       }`,

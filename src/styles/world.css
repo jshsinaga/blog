@@ -10,6 +10,7 @@
 }
 .show-world #world {
   --paper: #fff;
+  --card: #fff;
   --text: #1c1c1c;
   --soft: #666;
   --edge: #0002;
@@ -27,6 +28,7 @@
 }
 .dark.show-world #world {
   --paper: #141414;
+  --card: #232323;
   --text: #fafafa;
   --soft: #bcbcbc;
   --edge: #fff3;
@@ -186,94 +188,46 @@
   .intro {
     z-index: 1;
   }
-  .markers,
-  .reading {
+  .markers {
     position: absolute;
     inset: 0;
     pointer-events: none;
   }
+  /* Separate white paper from the horizon without outlining the sheets. */
+  .markers {
+    background: linear-gradient(transparent, rgb(0 0 0 / 4%) 32%, transparent 58%);
+  }
   &:not(.live) .markers {
     visibility: hidden;
   }
-  .preview {
-    width: 296px;
-    text-align: left;
-    border: 1.5px solid var(--edge);
-    border-radius: 7px;
-    background: var(--paper);
-    padding: 17px;
-    gap: 16px;
-    color: var(--text);
-    box-shadow:
-      0 3px 0 var(--edge),
-      0 8px 24px #00000009;
+  .sheet {
+    width: min(620px, 92vw);
   }
-  .sign-face {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-  .reverse .sign-face {
-    transform: scaleX(-1);
-  }
-  .preview:hover {
-    border-color: var(--soft);
-  }
-  .preview strong {
-    font-size: 25px;
-    font-weight: 500;
-    line-height: 1.2;
-    letter-spacing: -0.04em;
-  }
-  .preview small {
-    display: block;
-    font-size: 15px;
-    color: var(--soft);
-    margin-top: 3px;
-  }
-  .preview img,
-  .symbol {
-    width: 68px;
-    height: 68px;
-    object-fit: cover;
-    border-radius: 4px;
-  }
-  .symbol {
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--edge);
-  }
-  .symbol svg {
-    width: 32px;
-    height: 32px;
-  }
-  .sign-face > svg {
-    margin-left: auto;
-    width: 22px;
-    height: 22px;
-  }
-  .reading section {
+  .sheet .preview {
     position: absolute;
-    pointer-events: auto;
-    top: 31%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    max-height: 46%;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    background: transparent;
+    border: 0;
+  }
+  .sheet:not(.reading):hover h2 {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  section {
+    background: var(--card);
+    border-radius: 3px;
+    color: var(--text);
+    width: 100%;
+    padding: 26px;
+  }
+  .sheet section {
+    max-height: 46dvh;
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
     user-select: text;
-    animation: card-open 0.23s ease-out;
-    background: var(--paper);
-    border: 1px solid var(--edge);
-    border-radius: 6px;
-    box-shadow:
-      0 2px 0 var(--edge),
-      0 10px 32px #00000008;
-    color: var(--text);
-    width: 620px;
-    padding: 26px;
   }
   .pad-guide {
     position: absolute;
@@ -293,6 +247,14 @@
     padding: 4px 9px;
     font-size: 13px;
     pointer-events: none;
+  }
+  .pad-guide .find-pads {
+    pointer-events: auto;
+    min-height: 36px;
+    color: var(--text);
+  }
+  .pad-guide .find-pads:not([hidden]) ~ span {
+    display: none;
   }
   .continue {
     position: absolute;
@@ -387,7 +349,7 @@
     justify-content: space-between;
     margin-bottom: 16px;
   }
-  .reading h2 {
+  section h2 {
     font-size: 31px;
     font-weight: 470;
     letter-spacing: -0.045em;
@@ -414,38 +376,168 @@
     object-fit: cover;
     border-radius: 3px;
   }
-  .reading h3 {
+  section h3 {
     font-size: 20px;
     line-height: 1.2;
     letter-spacing: -0.03em;
     font-weight: 520;
   }
-  .reading p {
+  section p {
     font-size: 15px;
     color: var(--soft);
     line-height: 1.5;
     margin: 8px 0;
   }
-  .reading small {
-    display: block;
-    font-size: 13px;
-    line-height: 1.6;
+  .tech-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 10px;
+    font-size: 12px;
+    line-height: 1.25;
   }
-  .reading a {
+  .tech-stack li {
+    display: flex;
+  }
+  .tech-stack .technology-label {
+    gap: 5px;
+    padding: 3px 6px;
+  }
+  .tech-stack .technology-icon {
+    width: 14px;
+    height: 14px;
+    stroke-width: 0;
+  }
+  section a {
     font-weight: 500;
     min-height: 42px;
     gap: 4px;
   }
-  .reading a:hover {
+  section a:hover {
     text-decoration: underline;
   }
-  .reading a svg {
+  section a svg {
     width: 16px;
   }
   .outlinks {
     display: flex;
     gap: 16px;
     flex-wrap: wrap;
+  }
+  .latest a {
+    display: flex;
+    gap: 16px;
+    justify-content: flex-start;
+    padding-block: 9px;
+    border-bottom: 1px solid var(--edge);
+  }
+  .latest img {
+    width: 82px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: 3px;
+  }
+  .latest time {
+    display: block;
+    color: var(--soft);
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  .latest strong {
+    display: block;
+    font-size: 16px;
+    font-weight: 550;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+  .latest svg {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .archive {
+    margin-top: 5px;
+  }
+  .contact-note h3 {
+    font-size: 27px;
+    font-weight: 450;
+    letter-spacing: -0.04em;
+  }
+  .email,
+  .profiles {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .email {
+    position: relative;
+    width: fit-content;
+    margin-block: 12px 16px;
+    background: color-mix(in srgb, var(--text) 5%, var(--card));
+    border-radius: 4px;
+    padding-left: 14px;
+  }
+  .email a {
+    gap: 10px;
+  }
+  .email button {
+    width: 42px;
+    height: 42px;
+    color: var(--soft);
+  }
+  .email button:hover {
+    color: var(--text);
+  }
+  .copy-email:not(.copied) svg:last-child,
+  .copy-email.copied svg:first-child {
+    display: none;
+  }
+  .email [role='status'] {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    font-size: 12px;
+    background: var(--card);
+  }
+  .profiles {
+    border-top: 1px solid var(--edge);
+    padding-top: 8px;
+    gap: 24px;
+  }
+  .profiles a svg:first-child {
+    width: 20px;
+    height: 20px;
+    margin-right: 3px;
+  }
+  .profiles a svg:last-child {
+    width: 13px;
+    color: var(--soft);
+  }
+  @media (max-width: 500px) {
+    .sheet .latest a {
+      gap: 10px;
+    }
+    .sheet .latest img {
+      width: 62px;
+      height: 44px;
+    }
+    .sheet .latest strong {
+      font-size: 14px;
+    }
+    .sheet .profiles {
+      gap: 6px;
+      justify-content: space-between;
+    }
+    .sheet .profiles a {
+      font-size: 13px;
+    }
+    .sheet .profiles a svg:last-child {
+      display: none;
+    }
+    .sheet .email {
+      font-size: 13px;
+      padding-left: 8px;
+      gap: 0;
+    }
   }
   .paging {
     display: flex;
@@ -467,8 +559,8 @@
     object-position: top;
     border: 1px solid var(--edge);
   }
-  .reading [data-section='projects'] {
-    min-height: min(318px, 46%);
+  .sheet [data-section='projects'] {
+    min-height: min(318px, 46dvh);
   }
   @media (hover: hover) {
     :is(.classic, .round, .toggle, #destinations button):hover {
@@ -527,38 +619,39 @@
     }
   }
   @media (max-aspect-ratio: 1/1) {
-    .reading section {
-      width: min(92%, 420px);
-      padding: 18px;
-      top: calc(27% + 35px);
-      max-height: calc(54% - 70px);
+    .sheet {
+      width: min(92vw, 420px);
     }
-    .card-heading {
+    .sheet section {
+      padding: 18px;
+      max-height: calc(54dvh - 70px);
+    }
+    .sheet .card-heading {
       margin-bottom: 12px;
     }
-    .reading h2 {
+    .sheet h2 {
       font-size: 25px;
     }
-    .reading h3 {
+    .sheet h3 {
       font-size: 18px;
     }
-    .reading p {
+    .sheet p {
       font-size: 14px;
     }
-    .reading small {
-      font-size: 12px;
+    .sheet .tech-stack {
+      font-size: 11.5px;
     }
-    .bio,
-    .project-detail article {
+    .sheet .bio,
+    .sheet .project-detail article {
       display: block;
     }
-    .story-image {
+    .sheet .story-image {
       float: left;
       width: 92px;
       height: 108px;
       margin: 0 14px 6px 0;
     }
-    .project-detail img {
+    .sheet .project-detail img {
       float: none;
       width: 100%;
       height: clamp(80px, calc(54vh - 359px), 138px);
@@ -566,15 +659,15 @@
       border: 0;
       margin: 0 0 10px;
     }
-    .paging {
+    .sheet .paging {
       gap: 4px;
     }
-    .paging .round {
+    .sheet .paging .round {
       width: 40px;
       height: 40px;
     }
-    .reading [data-section='projects'] {
-      min-height: min(424px, calc(54% - 70px));
+    .sheet [data-section='projects'] {
+      min-height: min(424px, calc(54dvh - 70px));
     }
   }
   @media (max-aspect-ratio: 1/1) {
@@ -628,14 +721,14 @@
     }
   }
   @media (max-width: 620px) and (max-height: 789px) {
-    .project-detail img {
+    .sheet .project-detail img {
       float: left;
       width: 43%;
       height: auto;
       margin: 0 12px 6px 0;
     }
-    .reading [data-section='projects'] {
-      min-height: min(320px, calc(54% - 70px));
+    .sheet [data-section='projects'] {
+      min-height: min(320px, calc(54dvh - 70px));
     }
   }
   @media (max-height: 490px) {
@@ -643,14 +736,16 @@
       font-size: 11px;
       padding: 1px 5px;
     }
-    .reading section {
-      width: 62%;
+    .sheet {
+      width: 62vw;
+    }
+    .sheet section {
       padding: 14px;
     }
-    .reading h2 {
+    .sheet h2 {
       font-size: 24px;
     }
-    .card-heading {
+    .sheet .card-heading {
       margin-bottom: 8px;
     }
     .intro {
@@ -672,11 +767,4 @@
 }
 .dark #world .theme svg:last-child {
   display: block;
-}
-
-@keyframes card-open {
-  from {
-    opacity: 0;
-    translate: 0 9px;
-  }
 }

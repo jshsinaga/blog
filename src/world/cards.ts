@@ -1,44 +1,125 @@
 import * as T from 'three';
 import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
-import { places } from './places';
+import { cardWidth, cardX, places } from './places';
 import { shadow } from './models';
 
-// The small sign stays in world space. The full, readable article opens
-// separately so walking around it never turns the text away from the reader.
+// Each section stays on one sheet. Its resting pose belongs to the grid,
+// while the reading pose is a plane parallel to the camera.
 export function createCards(scene: T.Scene, container: HTMLElement) {
   const renderer = new CSS3DRenderer({ element: container });
   const layer = new T.Scene();
-  const cards = Array.from(container.querySelectorAll<HTMLButtonElement>('.preview'), (button, i) => {
-    const face = new CSS3DObject(button);
-    const shade = shadow(scene, 7.6, 1.45, 0.3);
-    const side = i % 2 === 0 ? -1 : 1;
-    // Set the further pair a little higher so both rows read from Start.
-    face.position.set(side * 3.7, i < 2 ? 1.78 : 3.95, places[i].z);
-    face.rotation.y = -side * 0.19;
-    const normal = new T.Vector3(0, 0, 1).applyQuaternion(face.quaternion);
+  const material = new T.MeshStandardMaterial({ roughness: 0.9, fog: false });
+  const paper = new T.BoxGeometry();
+  const local = new T.Vector3();
+  let viewportHeight = 1;
+
+  const cards = Array.from(container.querySelectorAll<HTMLElement>('.sheet'), (sheet, i) => {
+    const face = new CSS3DObject(sheet);
+    const section = sheet.querySelector('section')!;
+    const preview = sheet.querySelector<HTMLButtonElement>('button.preview')!;
+    const body = new T.Mesh(paper, material);
+    const shade = shadow(scene, 12, 1.55, 0.3);
+    const home = new T.Object3D();
+    home.position.z = places[i].cardZ;
+    home.rotation.y = i % 2 === 0 ? 0.34 : -0.34;
+    const normal = new T.Vector3(0, 0, 1).applyQuaternion(home.quaternion);
     shade.rotation.order = 'YXZ';
-    shade.rotation.y = face.rotation.y;
-    shade.position.set(face.position.x, 0.01, face.position.z);
+    shade.rotation.y = home.rotation.y;
+    shade.position.set(0, 0.01, home.position.z);
+    scene.add(body);
     layer.add(face);
-    return { face, shade, normal, cardWidth: button.offsetWidth };
+    return {
+      face,
+      section,
+      preview,
+      body,
+      shade,
+      home,
+      normal,
+      progress: 0,
+      reverse: false,
+      width: 0,
+      height: 0,
+    };
   });
   return {
+    setDark(dark: boolean) {
+      material.color.setHex(dark ? 0x555555 : 0xd5d5d5);
+    },
     resize(width: number, height: number) {
       renderer.setSize(width, height);
-      const portrait = width < height;
-      cards.forEach(({ face, shade, cardWidth }) => {
-        face.scale.setScalar((portrait ? 5.8 : 6.55) / cardWidth);
-        face.position.x = Math.sign(face.position.x) * (portrait ? 3.15 : 3.7);
-        shade.position.x = face.position.x;
+      viewportHeight = height;
+      const aspect = width / height;
+      cards.forEach((card, i) => {
+        const { home, face, shade } = card;
+        card.width = face.element.offsetWidth;
+        card.height = face.element.offsetHeight;
+        const scale = Math.min(cardWidth(aspect) / card.width, (aspect < 1 ? 4.15 : 5.8) / card.height);
+        home.scale.setScalar(scale);
+        home.position.x = shade.position.x = cardX(i, aspect);
+        home.position.y =
+          (card.height * scale) / 2 +
+          (i < 2 ? 0.85 : 6.55 - 4.95 * T.MathUtils.smoothstep(aspect, 0.75, 1.25));
+        shade.scale.x = (scale * card.width) / 10.6;
       });
     },
-    render(camera: T.Camera, active: number) {
-      cards.forEach(({ face, shade, normal }, i) => {
-        // Print the same label on the reverse of the fixed plane.
-        face.element.classList.toggle('reverse', normal.dot(camera.position) < normal.dot(face.position));
-        face.visible = shade.visible = i !== active;
+    setActive(active: number) {
+      cards.forEach(({ face, section, preview }, i) => {
+        const open = i === active;
+        face.element.classList.toggle('reading', open);
+        section.inert = !open;
+        preview.hidden = open;
+      });
+    },
+    render(camera: T.PerspectiveCamera, distance: number, target: number, step: number) {
+      const focal = (viewportHeight * camera.projectionMatrix.elements[5]) / 2;
+      const top = camera.aspect <= 1 ? viewportHeight * 0.27 + 35 : viewportHeight * 0.31;
+      const front = 5;
+      let dim = 0;
+      let inFlight = false;
+      for (const card of cards) {
+        const goal = card === cards[target] ? 1 : 0;
+        const delta = T.MathUtils.clamp(goal - card.progress, -step, step);
+        card.progress += delta;
+        if (card.progress !== goal) inFlight = true;
+        dim = Math.max(dim, card.progress);
+      }
+      cards.forEach((card) => {
+        const { face, body, home, normal, shade } = card;
+        const t = T.MathUtils.smoothstep(card.progress, 0, 1);
+        local.copy(home.position).applyMatrix4(camera.matrixWorldInverse);
+        const depth = -local.z;
+        // Keep the flight in front of the near plane, even after a U-turn.
+        const start = Math.max(depth, distance * 0.85);
+        // Compensate for perspective so the projected center and size both
+        // ease continuously, including if the player reverses mid-flight.
+        const blend = (t * start) / T.MathUtils.lerp(front, start, t);
+        local.z = -T.MathUtils.lerp(start, front, blend);
+        // Pull toward the center a little faster than the sheet grows.
+        local.x *= (1 - blend) * (1 - t);
+        local.y = T.MathUtils.lerp(local.y, ((viewportHeight / 2 - top) * front) / focal, blend);
+        face.position.copy(local).applyMatrix4(camera.matrixWorld);
+        const scale = T.MathUtils.lerp(home.scale.x, front / focal, blend);
+        face.scale.setScalar(scale);
+        face.quaternion.copy(home.quaternion);
+        if (t === 0 || t === 1) card.reverse = normal.dot(camera.position) < normal.dot(home.position);
+        if (card.reverse) face.rotateY(Math.PI);
+        face.quaternion.slerp(camera.quaternion, t);
+
+        const visible = T.MathUtils.smoothstep(depth / distance, 0.73, 1.11);
+        const background = 1 - 0.65 * (dim - card.progress);
+        const opacity = T.MathUtils.lerp(visible * background, 1, t);
+        face.element.style.opacity = String(opacity);
+        face.element.style.visibility = opacity < 0.05 ? 'hidden' : 'visible';
+        body.visible = opacity === 1 && t < 1;
+        body.position.copy(face.position);
+        body.quaternion.copy(face.quaternion);
+        body.scale.set(card.width, card.height, 2).multiplyScalar(scale);
+        body.translateZ(-scale);
+        shade.material.opacity = 0.3 * (1 - t);
       });
       renderer.render(layer, camera);
+      return inFlight;
     },
   };
 }

@@ -25,6 +25,8 @@ export class PadSwitch {
 }
 
 export function makePads(scene: T.Scene) {
+  const group = new T.Group();
+  scene.add(group);
   const frame = new T.MeshStandardMaterial({ color: 0xc4c4c4, roughness: 0.46 });
   const rim = new T.MeshStandardMaterial({ color: 0x101010 });
   const surface = new T.MeshStandardMaterial({ color: 0x333333, roughness: 0.52 });
@@ -51,7 +53,7 @@ export function makePads(scene: T.Scene) {
   const pads = [-1, 1].map((direction) => {
     const base = new T.Group();
     base.position.set(direction * padOffset, 0, projectZ);
-    scene.add(base);
+    group.add(base);
     shadow(base, 3.1, 3.5, 0.58).position.y = 0.009;
     const border = new T.Mesh(baseShape, frame);
     border.position.y = 0.05;
@@ -69,6 +71,7 @@ export function makePads(scene: T.Scene) {
   });
   const ray = new T.Raycaster();
   return {
+    position: group.position,
     hit(pointer: T.Vector2, camera: T.Camera) {
       ray.setFromCamera(pointer, camera);
       return pads.find(({ top }) => ray.intersectObject(top, false).length)?.direction ?? 0;
