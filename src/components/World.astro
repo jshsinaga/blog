@@ -39,10 +39,14 @@ const shortDate = new Intl.DateTimeFormat('en-US', {
     <button class="wordmark" data-home aria-label="Return to start">
       Jo
     </button>
-    <a class="classic" href="/?view=classic">
+    <a class="classic" aria-label="Classic site" data-switch-view="classic" href="/?view=classic">
       <Icon name="heroicons:rectangle-group" />
-      Classic site
+      <span>Classic site</span>
     </a>
+    <button class="round sound" aria-label="Sound effects" hidden>
+      <Icon name="heroicons:speaker-wave" />
+      <Icon name="heroicons:speaker-x-mark" />
+    </button>
     <button class="round theme" aria-label="Toggle color theme" title="Toggle color theme">
       <Icon name="heroicons:moon" />
       <Icon name="heroicons:sun" />
@@ -201,39 +205,28 @@ const shortDate = new Intl.DateTimeFormat('en-US', {
       <kbd>A</kbd> <kbd>D</kbd>
     </span>
   </div>
+  <div class="caps-hint" role="status" hidden></div>
   <button class="continue">
     <span>Scroll to explore</span>
     <Icon name="heroicons:arrow-down" />
   </button>
   <div class="controls">
     <div class="guidance">
-      <span>
-        <kbd>W</kbd>
-        <kbd>A</kbd>
-        <kbd>S</kbd>
-        <kbd>D</kbd> Move
-      </span>
-      <span>
-        <Icon name="heroicons:hand-raised" /> Drag to look
-      </span>
-      <span>
-        <kbd>Shift</kbd> Sprint
-      </span>
-      <span>
-        <kbd>Space</kbd> Jump
-      </span>
+      <div>
+        Move
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+      </div>
+      <div>
+        Look
+        <span><Icon name="heroicons:hand-raised" /> Drag</span>
+      </div>
+      <div>Sprint <kbd>Shift</kbd></div>
+      <div>Jump <kbd>Space</kbd></div>
     </div>
-    <div class="stick" role="group" aria-label="Drag to move">
-      <div></div>
-    </div>
-    <button class="round jump" aria-label="Jump">
-      <Icon name="heroicons:arrow-up" />
-    </button>
     <div class="explore">
-      <button class="toggle" aria-expanded="false" aria-controls="destinations">
+      <button class="round toggle" aria-expanded="false" aria-controls="destinations">
         <Icon name="heroicons:map" />
-        Explore
-        <Icon name="heroicons:chevron-up" />
+        <span>Explore</span>
       </button>
       <div id="destinations" hidden>
         <button data-home>Start</button>
@@ -242,15 +235,54 @@ const shortDate = new Intl.DateTimeFormat('en-US', {
         ))}
       </div>
     </div>
+    <div class="stick" role="group" aria-label="Drag to move">
+      <div></div>
+    </div>
+    <button class="round jump">
+      <Icon name="heroicons:arrow-up" />
+      <span>Jump</span>
+    </button>
   </div>
 </div>
 <script>
-  if (document.documentElement.classList.contains('show-world')) {
-    import('@/world/game')
-      .then(({ start }) => start())
-      .catch((error) => {
+  async function prepareView() {
+    const root = document.documentElement;
+    const world = root.classList.contains('show-world');
+    const loading = !!root.dataset.loadingView;
+    const ready = [];
+    if (loading) {
+      // Decode just the images in the opening view, not the full gallery.
+      const selector = world ? '#world .sheet img:not([hidden] *)' : '.hero-photo';
+      for (const image of document.querySelectorAll<HTMLImageElement>(selector)) {
+        image.loading = 'eager';
+        ready.push(image.decode());
+      }
+      ready.push(document.fonts.ready);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        ready.push(new Promise((resolve) => setTimeout(resolve, 320)));
+      }
+    }
+    const assets = Promise.allSettled(ready);
+    if (world) {
+      try {
+        const { start } = await import('@/world/game');
+        const reveal = await start();
+        await assets;
+        reveal(loading ? 200 : 0);
+      } catch (error) {
         console.error('Unable to start the 3D portfolio. Opening the classic site.', error);
         location.replace('/?view=classic' + location.hash);
-      });
+        return;
+      }
+    } else {
+      await assets;
+    }
+    if (!loading) return;
+    const loader = document.getElementById('view-loader')!;
+    loader.classList.add('revealing');
+    await Promise.allSettled(loader.getAnimations().map((animation) => animation.finished));
+    delete root.dataset.loadingView;
+    loader.classList.remove('revealing');
   }
+  prepareView();
 </script>

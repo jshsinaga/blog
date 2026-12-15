@@ -56,7 +56,7 @@ function shell() {
   return geometry;
 }
 
-function legend() {
+function legend(text: string) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
@@ -65,9 +65,9 @@ function legend() {
   ctx.font = '600 164px Figtree, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fff';
-  ctx.fillText('Jo', 256, 309);
+  ctx.fillText(text, 256, 309);
   ctx.fillStyle = '#292929';
-  ctx.fillText('Jo', 256, 305);
+  ctx.fillText(text, 256, 305);
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -79,7 +79,10 @@ export function makeKey(scene: T.Scene) {
   const cap = new T.Group();
   key.add(cap);
   scene.add(key);
-  cap.add(new T.Mesh(shell(), new T.MeshStandardMaterial({ map: legend(), roughness: 0.58 })));
+  const normal = legend('Jo');
+  const uppercase = legend('JO');
+  const surface = new T.MeshStandardMaterial({ map: normal, roughness: 0.58 });
+  cap.add(new T.Mesh(shell(), surface));
   const dark = new T.MeshStandardMaterial({ color: 0x151515, roughness: 0.46 });
   const base = new T.Mesh(new RoundedBoxGeometry(1.18, 0.186, 1.18, 3, 0.075), dark);
   base.position.y = 0.03;
@@ -92,5 +95,10 @@ export function makeKey(scene: T.Scene) {
     cap.add(eye);
     return eye;
   });
-  return { key, cap, eyes };
+  return {
+    key, cap, eyes,
+    setCapsLock(on: boolean) {
+      surface.map = on ? uppercase : normal;
+    },
+  };
 }

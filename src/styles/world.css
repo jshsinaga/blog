@@ -15,6 +15,7 @@
   --soft: #666;
   --edge: #0002;
   --inset: clamp(20px, 3.5vw, 66px);
+  --control-inset: max(clamp(16px, 4.3dvh, 48px), env(safe-area-inset-bottom));
   --glass: color-mix(in srgb, var(--paper) 86%, transparent);
   display: block;
   position: fixed;
@@ -115,7 +116,6 @@
   }
   .round,
   .classic,
-  .toggle,
   .stick {
     background: var(--glass);
     border: 1px solid var(--edge);
@@ -126,12 +126,13 @@
     width: 44px;
     height: 44px;
   }
-  .classic,
-  .toggle {
+  .classic {
     padding: 0 17px;
     height: 44px;
     font-weight: 500;
   }
+  .sound[aria-pressed='true'] svg:last-child,
+  .sound[aria-pressed='false'] svg:first-child,
   .theme svg:last-child {
     display: none;
   }
@@ -139,8 +140,8 @@
   .route {
     position: absolute;
     right: var(--inset);
-    top: 69%;
-    transform: translateY(-50%);
+    --step: clamp(32px, 5.2dvh, 44px);
+    bottom: calc(var(--control-inset) + 12px - var(--step) / 2);
     display: grid;
     color: var(--soft);
   }
@@ -148,14 +149,14 @@
     content: '';
     position: absolute;
     right: 7px;
-    top: 22px;
-    bottom: 22px;
+    top: calc(var(--step) / 2);
+    bottom: calc(var(--step) / 2);
     width: 1px;
     background: var(--edge);
   }
   .route button {
     justify-content: flex-end;
-    height: 44px;
+    height: var(--step);
     position: relative;
     font-size: 13px;
     gap: 15px;
@@ -197,7 +198,7 @@
   .markers {
     background: linear-gradient(transparent, rgb(0 0 0 / 4%) 32%, transparent 58%);
   }
-  &:not(.live) .markers {
+  &:not(.live) :is(.markers, .intro, .route, .controls, .continue) {
     visibility: hidden;
   }
   .sheet {
@@ -229,6 +230,7 @@
     scrollbar-width: thin;
     user-select: text;
   }
+  .caps-hint,
   .pad-guide {
     position: absolute;
     display: flex;
@@ -247,6 +249,9 @@
     padding: 4px 9px;
     font-size: 13px;
     pointer-events: none;
+  }
+  .caps-hint {
+    top: max(10%, 76px);
   }
   .pad-guide .find-pads {
     pointer-events: auto;
@@ -274,15 +279,21 @@
     transform: rotate(180deg);
   }
   .controls {
-    bottom: max(4.3vh, 22px, env(safe-area-inset-bottom));
+    bottom: var(--control-inset);
   }
   .guidance {
-    display: flex;
-    align-items: center;
-    gap: 26px;
+    display: grid;
+    gap: clamp(5px, 1.1dvh, 12px);
     font-size: 13px;
     color: var(--soft);
     pointer-events: none;
+  }
+  .guidance > div {
+    display: grid;
+    grid-template-columns: 52px auto;
+    align-items: center;
+    justify-items: start;
+    min-height: 25px;
   }
   .guidance span {
     display: flex;
@@ -306,24 +317,18 @@
     box-shadow: 0 1px 0 var(--edge);
     background: var(--glass);
   }
-  kbd:last-child {
-    margin-right: 5px;
-  }
   .explore {
     display: none;
     position: relative;
-    margin-left: auto;
   }
-  .toggle svg:last-child {
-    width: 14px;
-  }
-  .toggle[aria-expanded='true'] svg:last-child {
-    transform: rotate(180deg);
+  .toggle[aria-expanded='true'] {
+    background: var(--text);
+    color: var(--paper);
   }
   #destinations {
     position: absolute;
-    bottom: 54px;
-    right: 0;
+    bottom: calc(100% + 14px);
+    left: 0;
     width: 168px;
     padding: 7px;
     box-shadow: 0 10px 36px #0001;
@@ -548,6 +553,14 @@
     min-width: 64px;
     text-align: center;
   }
+  .project-detail {
+    position: relative;
+    overflow-x: clip;
+  }
+  .project-detail article[inert] {
+    position: absolute;
+    inset: 0 0 auto;
+  }
   .project-detail article {
     grid-template-columns: 44% 1fr;
     align-items: start;
@@ -560,7 +573,7 @@
     border: 1px solid var(--edge);
   }
   .sheet [data-section='projects'] {
-    min-height: min(318px, 46dvh);
+    height: min(336px, 46dvh);
   }
   @media (hover: hover) {
     :is(.classic, .round, .toggle, #destinations button):hover {
@@ -568,54 +581,107 @@
       color: var(--paper);
     }
   }
-  @media (max-height: 680px) {
+  @media (max-width: 850px), (pointer: coarse) {
+    .show-world & {
+      --stick-size: clamp(76px, min(28vw, 12.5dvh), 112px);
+      --control-inset: max(clamp(10px, 3.3dvh, 32px), env(safe-area-inset-bottom));
+    }
+    .pad-keys,
+    .guidance,
     .route {
       display: none;
     }
-    .explore {
-      display: block;
-    }
-  }
-  @media (max-width: 850px), (pointer: coarse) {
-    .pad-keys,
-    .guidance {
-      display: none;
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr var(--stick-size) 1fr;
+      justify-items: center;
+      max-width: 392px;
+      margin-inline: auto;
     }
     .stick {
       display: grid;
       place-items: center;
-      width: 112px;
-      height: 112px;
+      width: var(--stick-size);
+      height: var(--stick-size);
+      border-radius: 50%;
       touch-action: none;
-      background: color-mix(in srgb, var(--paper) 43%, transparent);
+      background: color-mix(in srgb, var(--paper) 48%, transparent);
     }
     .stick div {
       background: var(--text);
       border-radius: 50%;
-      width: 43px;
-      height: 43px;
+      width: 39%;
+      aspect-ratio: 1;
       box-shadow: 0 4px 12px #0002;
       pointer-events: none;
     }
+    .explore {
+      display: block;
+    }
+    .explore,
     .jump {
-      display: flex;
-      position: absolute;
-      right: 0;
-      bottom: 56px;
+      margin-bottom: 20px;
+    }
+    .toggle,
+    .jump {
+      display: inline-flex;
+      position: relative;
       width: 52px;
       height: 52px;
     }
-    .explore {
-      display: block;
-      align-self: flex-end;
-    }
-
-    .route {
-      display: none;
+    .toggle span,
+    .jump span {
+      position: absolute;
+      top: calc(100% + 6px);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
     }
     .continue {
-      top: 77.5%;
+      top: auto;
+      bottom: calc(var(--control-inset) + var(--stick-size) + 5px);
+      min-height: 36px;
       font-size: 13px;
+    }
+    @media (max-height: 540px) and (orientation: landscape) {
+      .show-world & {
+        --stick-size: clamp(60px, 18dvh, 76px);
+        --control-inset: max(8px, env(safe-area-inset-bottom));
+      }
+      .controls {
+        max-width: min(54vw, 320px);
+      }
+      @media (max-width: 510px) {
+        .continue span {
+          position: absolute;
+          clip-path: inset(50%);
+        }
+        .continue {
+          width: 44px;
+        }
+      }
+      .toggle,
+      .jump {
+        width: 44px;
+        height: 44px;
+      }
+      .continue {
+        left: auto;
+        right: var(--inset);
+        bottom: var(--control-inset);
+        transform: none;
+        gap: 4px;
+        font-size: 12px;
+        min-height: 44px;
+      }
+      #destinations {
+        left: -60px;
+        bottom: calc(100% + 6px);
+        padding: 4px;
+      }
+      #destinations button {
+        height: clamp(32px, 10dvh, 40px);
+      }
     }
   }
   @media (max-aspect-ratio: 1/1) {
@@ -667,7 +733,7 @@
       height: 40px;
     }
     .sheet [data-section='projects'] {
-      min-height: min(424px, calc(54dvh - 70px));
+      height: min(432px, calc(54dvh - 70px));
     }
   }
   @media (max-aspect-ratio: 1/1) {
@@ -691,19 +757,9 @@
     .intro {
       top: 9%;
     }
-    .controls {
-      bottom: 10px;
-    }
     .intro p {
       font-size: 12px;
       margin: 0;
-    }
-    .stick {
-      width: 84px;
-      height: 84px;
-    }
-    .continue {
-      top: 77%;
     }
   }
   @media (max-height: 650px) and (orientation: portrait) {
@@ -728,7 +784,34 @@
       margin: 0 12px 6px 0;
     }
     .sheet [data-section='projects'] {
-      min-height: min(320px, calc(54dvh - 70px));
+      height: min(320px, calc(54dvh - 70px));
+    }
+  }
+  @media (orientation: landscape) and (max-height: 540px) {
+    .classic {
+      width: 44px;
+      padding: 0;
+    }
+    .classic span {
+      display: none;
+    }
+    @media (max-width: 960px) {
+      .toolbar {
+        flex-direction: column;
+        align-items: end;
+      }
+      .wordmark {
+        position: absolute;
+        left: 0;
+      }
+    }
+  }
+  @media (max-width: 370px) {
+    .toolbar {
+      gap: 6px;
+    }
+    .classic {
+      padding-inline: 10px;
     }
   }
   @media (max-height: 490px) {
@@ -756,9 +839,6 @@
     }
     .intro p {
       display: none;
-    }
-    .route button {
-      height: 36px;
     }
   }
 }

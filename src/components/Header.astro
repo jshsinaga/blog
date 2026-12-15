@@ -28,8 +28,8 @@ const isActive = (href: string) => {
       </a>
     </div>
 
-    <nav class="flex items-center space-x-3 sm:space-x-4 lg:space-x-6" aria-label="Primary navigation">
-      <ul class="hidden sm:flex items-center space-x-4 lg:space-x-6 text-sm lg:text-base">
+    <nav class="flex items-center" aria-label="Primary navigation">
+      <ul class="hidden sm:flex items-center">
         {navItems.map((item) => (
           <li>
             <a
@@ -46,7 +46,7 @@ const isActive = (href: string) => {
         ))}
       </ul>
 
-      <a href="/?view=world" class="world-link" title="Explore in 3D"><Icon name="heroicons:cube" class="h-4 w-4" />3D world</a>
+      <a href="/?view=world" class="world-link" data-switch-view="world" title="Explore in 3D"><Icon name="heroicons:cube" class="h-4 w-4" />3D</a>
       <a href={isHomepage ? '#contact' : '/#contact'} class="talk-link">Let's Talk <Icon name="heroicons:arrow-up-right" class="h-3 w-3" /></a>
 
       <div class="sm:hidden">
@@ -95,8 +95,8 @@ const isActive = (href: string) => {
 <style>
   .portfolio-header { background: var(--folio-paper); border-bottom: 0; padding-block: 16px; font-weight: 400; }
   .portfolio-header .header-inner { max-width: 1200px; padding-inline: 48px; min-height: 44px; }
-  .portfolio-header nav { gap: 8px; }
-  .portfolio-header ul { position: absolute; left: 50%; transform: translateX(-50%); gap: 20px; font-size: 14px; }
+  .portfolio-header nav { gap: 16px; }
+  .portfolio-header ul { position: absolute; left: 50%; transform: translateX(-50%); gap: 36px; font-size: 14px; }
   .portfolio-header ul a { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding-inline: 0; color: var(--folio-muted); }
   .portfolio-header ul a:hover, .portfolio-header ul .nav-active { color: var(--folio-ink); }
   .portfolio-header .nav-active::after { content: ''; position: absolute; width: 4px; height: 4px; border-radius: 50%; background: currentColor; left: calc(50% - 2px); bottom: 2px; }
@@ -116,7 +116,7 @@ const isActive = (href: string) => {
   @media (max-width: 700px) {
     .portfolio-header { padding-block: 10px; }
     .portfolio-header .header-inner { padding-inline: 24px; }
-    .portfolio-header nav { gap: 0; }
+    .portfolio-header nav { gap: 12px; }
     .talk-link { padding-inline: 12px; font-size: 12px; margin-right: 4px; }
   }
   @media (max-width: 359px) {

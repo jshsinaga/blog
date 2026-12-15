@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { createCards } from './cards';
-import { Walker, walkSpeed } from './walker';
+import { Walker, walkSpeed, warpPath } from './walker';
 import {
   adjacentStop,
   arrivalRadius,
@@ -16,7 +16,9 @@ import { makePads, PadSwitch } from './pads';
 import { makeKey } from './keycap';
 import { shadow } from './models';
 import { grid } from './grid';
+import { CapsLock, makeCapsLock, blockCenter } from './capsLock';
 import { makeTrails } from './trails';
+import { makeSounds } from './sounds';
 
 export async function start() {
   const root = document.querySelector<HTMLElement>('#world')!;
@@ -28,6 +30,7 @@ export async function start() {
   camera.rotation.order = 'YXZ';
   const floor = grid(scene);
   const trails = makeTrails(scene);
+  const sounds = makeSounds(root);
   const fill = new T.HemisphereLight(0xffffff, 0xaaaaaa, 1.65);
   const sun = new T.DirectionalLight(0xffffff, 2);
   sun.position.set(-10, 15, 6);
@@ -43,7 +46,10 @@ export async function start() {
   const guide = get('.pad-guide');
   const findPads = get('.find-pads');
   const walker = new Walker();
-  const { key, cap, eyes } = makeKey(scene);
+  const caps = new CapsLock();
+  const block = makeCapsLock(scene);
+  const hint = get('.caps-hint');
+  const { key, cap, eyes, setCapsLock } = makeKey(scene);
   const shade = shadow(scene, 3.1, 2.25, 0.66);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const intro = get('.intro');
@@ -63,13 +69,17 @@ export async function start() {
 
     floor.dark.value = Number(dark);
     cards.setDark(dark);
+    block.setDark(dark);
   }
   lighting();
   get('.theme').onclick = () => {
+    sounds.click();
     document.getElementById('theme-toggle')!.click();
     lighting();
   };
   const destination = new T.Vector2();
+  const from = new T.Vector2();
+  let warp: T.Path;
   let travel = 1;
   function resize() {
     const previousAspect = walker.aspect;
@@ -84,8 +94,10 @@ export async function start() {
     // Keep Key at the same card or on the same pad when the phone rotates.
     if (active >= 0) {
       const shift = cardX(active, camera.aspect) - cardX(active, previousAspect);
-      if (travel < 1) destination.x += shift;
-      else walker.position.x += shift;
+      if (travel < 1) {
+        destination.x += shift;
+        warp = warpPath(from, destination, camera.aspect);
+      } else walker.position.x += shift;
     }
     pads.position.x = cardX(projectIndex, camera.aspect);
     floor.stops.value = places.map((_, i) => cardX(i, camera.aspect));
@@ -135,7 +147,9 @@ export async function start() {
   };
   canvas.onpointerup = (e) => {
     if (Math.hypot(e.clientX - firstX, e.clientY - dragY) < 8) {
-      const hit = pads.hit(new T.Vector2((e.clientX / width) * 2 - 1, 1 - (e.clientY / height) * 2), camera);
+      const pointer = new T.Vector2((e.clientX / width) * 2 - 1, 1 - (e.clientY / height) * 2);
+      if (travel === 1 && block.hit(pointer, camera)) caps.press(walker.position);
+      const hit = pads.hit(pointer, camera);
       if (hit && hit !== switches.held) visit(projectIndex, false, hit * padOffset);
     }
     if (e.pointerType === 'touch') return;
@@ -176,7 +190,10 @@ export async function start() {
     menu.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
   }
-  toggle.onclick = () => setMenu(!!menu.hidden);
+  toggle.onclick = () => {
+    sounds.click();
+    setMenu(!!menu.hidden);
+  };
   root.addEventListener('pointerdown', (e) => {
     if (!(e.target as Element).closest('.explore')) setMenu(false);
   });
@@ -188,6 +205,7 @@ export async function start() {
     window.clearTimeout(feedback);
     try {
       await navigator.clipboard.writeText(get('.email a').textContent!.trim());
+      sounds.click();
       copy.classList.add('copied');
       status.textContent = 'Copied';
     } catch {
@@ -200,10 +218,37 @@ export async function start() {
   };
   const articles = root.querySelectorAll<HTMLElement>('.project-detail article');
   let selected = 0;
+  let outgoing: HTMLElement | undefined;
   function project(direction: number) {
-    articles[selected].hidden = true;
+    sounds.project(direction);
+    // Finish any interrupted change before reversing or skipping ahead.
+    if (outgoing) outgoing.hidden = true;
+    const previous = articles[selected];
     selected = (selected + direction + articles.length) % articles.length;
-    articles[selected].hidden = false;
+    const next = articles[selected];
+    for (const article of [previous, next]) {
+      for (const animation of article.getAnimations()) animation.cancel();
+    }
+    next.hidden = false;
+    next.inert = false;
+    previous.inert = true;
+    if (reduced.matches) {
+      previous.hidden = true;
+    } else {
+      outgoing = previous;
+      const exit = previous.animate(
+        [{ opacity: 1, translate: '0' }, { opacity: 0, translate: `${-direction * 18}px` }],
+        { duration: 115, easing: 'ease-in', fill: 'forwards' },
+      );
+      exit.onfinish = () => {
+        if (previous.inert) previous.hidden = true;
+        exit.cancel();
+      };
+      next.animate(
+        [{ opacity: 0, translate: `${direction * 24}px` }, { opacity: 1, translate: '0' }],
+        { delay: 85, duration: 195, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' },
+      );
+    }
     get('.paging span').textContent = selected + 1 + ' / ' + articles.length;
     sections[projectIndex].scrollTop = 0;
     cards.resize(width, height);
@@ -211,8 +256,7 @@ export async function start() {
   get('.prev').onclick = () => project(-1);
   get('.next').onclick = () => project(1);
 
-  const from = new T.Vector2();
-  const travelDuration = 0.85;
+  const travelDuration = 1.2;
   const cardDuration = 0.35;
   let destinationIndex = -1,
     startAngle = 0,
@@ -222,6 +266,8 @@ export async function start() {
     trails.clear();
     release();
     walker.clear();
+    caps.reset();
+    floor.wave.value.z = -10;
     const p = places[index];
     destinationIndex = index;
     destination.set(p ? cardX(index, camera.aspect) + x : 0, p?.z ?? 0);
@@ -234,7 +280,7 @@ export async function start() {
     if (travel === 1) {
       walker.position.copy(destination);
       targetYaw = yaw = 0;
-    }
+    } else warp = warpPath(from, destination, camera.aspect);
   }
   findPads.onclick = () => visit(projectIndex);
   function step(direction: number) {
@@ -281,6 +327,11 @@ export async function start() {
   });
   root.querySelectorAll<HTMLElement>('[data-home]').forEach((b) => (b.onclick = () => visit(-1)));
   function anchor() {
+    if (location.hash === '#caps-lock') {
+      visit(-1, true);
+      walker.position.set(blockCenter.x, blockCenter.y + 14);
+      return;
+    }
     visit(
       places.findIndex((p) => p.id === location.hash.slice(1)),
       true,
@@ -290,6 +341,7 @@ export async function start() {
   window.addEventListener('hashchange', anchor);
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'CapsLock' && !e.repeat && travel === 1) caps.press(walker.position);
     if (walker.key(e.key.toLowerCase(), true)) {
       e.preventDefault();
       setMenu(false);
@@ -318,9 +370,13 @@ export async function start() {
     // once Key crosses the stop's activation radius.
     const index = travel < 1 ? destinationIndex : walker.section;
     if (index !== active) {
+      sounds.section(index >= 0);
       active = index;
       cards.setActive(active);
     }
+    hint.hidden = travel < 1 || !caps.near;
+    const message = caps.on ? 'CAPS LOCK ON · Jump to shake the grid' : 'Walk into the key or tap it';
+    if (hint.textContent !== message) hint.textContent = message;
     guide.hidden = active !== projectIndex || (travel < 1 && walker.section !== projectIndex);
     findPads.hidden = Math.abs(walker.position.x - pads.position.x) < 3.5 && Math.abs(z - projectZ) < 1.1;
     if (travel === 1 && focusSection) {
@@ -352,6 +408,8 @@ export async function start() {
     clock = 0,
     landingTime = Infinity,
     compression = 0;
+  let startupElapsed = -Infinity;
+  let giant = false;
   let previousView = '';
   let cardsMoving = false;
   // Static views need no GPU work when ambient motion is disabled.
@@ -366,6 +424,7 @@ export async function start() {
       walker.position.x,
       walker.position.y,
       walker.height,
+      caps.amount,
       travel,
     ].join(',');
   }
@@ -383,12 +442,21 @@ export async function start() {
     if (travel < 1) {
       travel = Math.min(1, travel + dt / travelDuration);
       const progress = travel * travel * (3 - 2 * travel);
-      walker.position.lerpVectors(from, destination, progress);
+      const previousX = walker.position.x;
+      const previousZ = walker.position.y;
+      warp.getPoint(progress, walker.position);
+      walker.facing = Math.atan2(previousX - walker.position.x, previousZ - walker.position.y);
       targetYaw = yaw = startAngle * (1 - progress);
     } else {
       yaw = animate ? T.MathUtils.damp(yaw, targetYaw, 15, dt) : targetYaw;
       walker.update(dt, yaw);
     }
+    if (travel === 1) caps.update(walker.position, dt, animate);
+    if (giant !== caps.on) {
+      giant = caps.on;
+      if (travel === 1) sounds.caps(giant);
+    }
+    const size = 1 + 4 * caps.amount;
     const { x, y: z } = walker.position;
     const change = switches.update(x - pads.position.x, z, walker.height, travel === 1);
     if (change) project(change);
@@ -407,27 +475,35 @@ export async function start() {
     const speed = travel < 1 ? Math.sin(Math.PI * travel) : walker.velocity.length() / walkSpeed;
     floor.player.value.copy(walker.position);
     floor.time.value = clock;
+    // Use the capped frame step so slow shader compilation can't skip the pulse.
+    startupElapsed = animate ? Math.min(startupElapsed + dt, 0.85) : 0.85;
+    floor.startup.value = Math.max(0, startupElapsed / 0.85);
     floor.motion.value = Number(animate);
     const mobile = camera.aspect < 1;
 
     // On narrow screens keep both physical buttons within reach as Key
     // steps sideways. Release the framing smoothly outside Projects.
     const zoom = mobile ? nearPads * Math.max(0, Math.min(6, 6.0 / camera.aspect - 10.3)) : 0;
-    const distance = mobile ? 10.3 + zoom : 11;
+    // Frame the full key on approach, then make room for the oversized mascot.
+    const approach = 1 - T.MathUtils.smoothstep(walker.position.distanceTo(blockCenter), 14, 23);
+    const preview = approach * (1 - caps.amount);
+    const pullback = mobile ? Math.max(8, 9 / camera.aspect - 10.3) : 6;
+    const distance = (mobile ? 10.3 + zoom : 11) + (preview + caps.amount) * pullback;
     const followX = x + (pads.position.x - x) * (mobile ? 0.9 : 0.32) * nearPads;
     // At the entrance, leave clear space above the cards for the wordmark.
     const entrance = (mobile ? 0.47 : 1) * (1 - T.MathUtils.smoothstep(-z, 0, spacing * 0.85));
     const eyeLevel = (mobile ? 5.25 + zoom * 0.43 : 5.4) - entrance * 1.1;
-    const pitch = (mobile ? -0.23 : -0.235) + entrance * 0.122;
+    const pitch = (mobile ? -0.23 : -0.235) + entrance * 0.122 + preview * 0.09;
     const heading = yaw + turnOffset;
     const lag = animate ? (mobile ? 0.025 : 0.045) * (1 - nearPads) : 0;
     camera.position.set(
       followX + Math.sin(heading) * distance - walker.velocity.x * lag,
-      eyeLevel,
+      eyeLevel + preview * pullback * 0.14 + caps.amount * (pullback * 0.4 + 0.95),
       z + Math.cos(heading) * distance - walker.velocity.y * lag,
     );
     camera.rotation.set(pitch, heading, 0, 'YXZ');
     camera.updateMatrixWorld();
+    block.update(camera, caps.amount);
     if (moved) updateRoute();
     if (moved || cardsMoving) {
       const cardStep = animate ? dt / cardDuration : 1;
@@ -436,20 +512,22 @@ export async function start() {
     // Only the rendered key rebounds. Keep the physical feet grounded so
     // one landing cannot press a project arrow twice.
     const landed = airborne && walker.height === 0;
+    if (!airborne && walker.height > 0) sounds.jump(giant);
+    if (landed && !change) sounds.land(giant);
+    const distanceWalked = moving && !walker.height ? walker.velocity.length() * dt : 0;
+    sounds.walk(distanceWalked, giant, landed || change !== 0);
+    if (landed && caps.on && animate) floor.wave.value.set(x, z, clock);
     if (landed) landingTime = 0;
     else landingTime += dt;
     const rebound =
       animate && landingTime < 0.19 && !walker.height
         ? 0.105 * Math.sin((Math.PI * landingTime) / 0.19) ** 2
         : 0;
-    const heightAboveFloor = walker.height + rebound;
-    key.position.set(x, 0.24 + onPad + heightAboveFloor + 0.038 * Math.sin(clock * 2.5), z);
-    const facing =
-      speed > 0.1
-        ? travel < 1
-          ? Math.atan2(from.x - destination.x, from.y - destination.y)
-          : walker.facing
-        : heading;
+    const heightAboveFloor = (walker.height + rebound) * (1 + caps.amount * 2);
+    setCapsLock(caps.amount >= 0.5);
+    key.scale.setScalar(size);
+    key.position.set(x, 0.24 * size + onPad + heightAboveFloor + 0.038 * Math.sin(clock * 2.5), z);
+    const facing = speed > 0.1 ? walker.facing : heading;
     if (!animate) key.rotation.y = facing;
     const turn = facing - key.rotation.y;
     key.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 9));
@@ -462,11 +540,41 @@ export async function start() {
       trails.update(key, dt, speed, walker.height > 0, floor.dark.value, canvas.height);
     else trails.clear();
     shade.position.set(x + 0.06, 0.014, z - 0.04);
-    shade.scale.setScalar(1 + heightAboveFloor * 0.35);
-    shade.material.opacity = 0.69 - heightAboveFloor * 0.39;
+    shade.scale.setScalar(size + heightAboveFloor * 0.35);
+    shade.material.opacity = 0.69 - (walker.height + rebound) * 0.39;
     renderer.render(scene, camera);
-    if (!root.classList.contains('live')) root.classList.add('live');
   }
   key.rotation.order = 'YXZ';
+  // Resolve start() only after the first complete frame is on the canvas.
+  frame(performance.now());
+  root.classList.add('live');
   renderer.setAnimationLoop(frame);
+
+  // Run once, in sync with the loading screen fading away. Direct visits
+  // start immediately, without waiting for the switch animation.
+  return function reveal(delay: number) {
+    if (reduced.matches) return;
+    startupElapsed = -delay / 1000;
+    for (const element of [get('.route'), onward]) {
+      element.animate([{ opacity: 0 }, { opacity: 1 }], {
+        delay: delay + 110,
+        duration: 350,
+        fill: 'backwards',
+      });
+    }
+    for (const group of ['.intro > *', '.guidance > div', '.route button', '.controls > :not(.guidance)']) {
+      root.querySelectorAll(group).forEach((element, i) => {
+        element.animate(
+          [
+            { opacity: 0, translate: '0 5px' },
+            { opacity: 0.8, offset: 0.24 },
+            { opacity: 0.22, offset: 0.35 },
+            { opacity: 1, translate: '0 0', offset: 0.64 },
+            { opacity: 1 },
+          ],
+          { delay: delay + 90 + i * 64, duration: 390, fill: 'backwards' },
+        );
+      });
+    }
+  };
 }

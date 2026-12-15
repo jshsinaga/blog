@@ -6,9 +6,11 @@ import { places, spacing } from './places';
 export function grid(scene: T.Scene) {
   const uniforms = {
     time: { value: 0 },
+    startup: { value: 0 },
     dark: { value: 0 },
     stops: { value: [] as number[] },
     player: { value: new T.Vector2() },
+    wave: { value: new T.Vector3(0, 0, -10) },
     motion: { value: 1 },
   };
   const material = new T.ShaderMaterial({
@@ -24,8 +26,9 @@ export function grid(scene: T.Scene) {
       }`,
     fragmentShader: `
       varying vec2 pos;
-      uniform float time,dark,motion;
+      uniform float time,dark,motion,startup;
       uniform vec2 player;
+      uniform vec3 wave;
       uniform float stops[${places.length}];
       const float spacing = ${spacing.toFixed(1)};
       // Soft-edged dashes follow the center line and branch to each sheet.
@@ -42,7 +45,18 @@ export function grid(scene: T.Scene) {
         return fract((q.x+q.y)*q.z);
       }
       void main(){
-        vec2 grid=pos/1.15;
+        // A giant landing sends a single expanding pulse through the grid.
+        vec2 delta = pos - wave.xy;
+        float age = time - wave.z;
+        float ring = 0.;
+        vec2 surface = pos;
+        if (age < 1.25 && motion > 0.) {
+          float radius = length(delta);
+          float front = radius - age * 17.;
+          ring = (1. - smoothstep(0., 1.9, abs(front))) * (1. - smoothstep(.2, 1.25, age));
+          surface -= delta / max(radius, .01) * ring * .62;
+        }
+        vec2 grid=surface/1.15;
         vec2 id=floor(grid+.5);
         vec2 cell=abs(grid-id);
         vec2 unit=max(fwidth(grid),vec2(.0001));
@@ -58,7 +72,18 @@ export function grid(scene: T.Scene) {
         float pulse=step(.9,hash(seed))*smoothstep(0.,.17,phase)
                    *(1.-smoothstep(hold+.17,hold+.39,phase));
         float nearKey=1.-smoothstep(0.,1.85,length(id*1.15-player));
-        float power=max(pulse,nearKey*.47);
+        float power=max(max(pulse,nearKey*.47),ring);
+
+        // Light the grid outwards from Key. Tiny timing offsets let individual
+        // intersections blink without flashing the entire floor.
+        if (startup < 1.) {
+          float front = startup * (22. + startup * 38.) - length(id * 1.15 - player);
+          float tick = front - hash(id + 17.) * 3.;
+          float blink = smoothstep(0., 1., tick) * (1. - smoothstep(2., 5., tick));
+          power = max(power, blink * .8);
+          fade *= smoothstep(-2., 1., front);
+          line *= 1. + blink * 1.3;
+        }
 
         // A disk in world space foreshortens with the floor. Only the
         // antialiasing width depends on the projected pixel size.
@@ -66,7 +91,7 @@ export function grid(scene: T.Scene) {
         float edge=max(.0001,fwidth(r)*.55);
         float radius=.016+power*.062;
         float node=1.-smoothstep(radius-edge,radius+edge,r);
-        float ink=fade*(.109*line+node*(.19+power*.35)*min(1.,radius/edge));
+        float ink=fade*((.109+.26*ring)*line+node*(.19+power*.35)*min(1.,radius/edge));
         vec2 pixel = unit*1.15;
         float route = path(vec2(pos.x,-pos.y), spacing*${places.length.toFixed(1)}, pixel);
         int stop = clamp(int(floor(-pos.y/spacing+.5)),1,${places.length});

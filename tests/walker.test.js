@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { Walker, sprintSpeed, walkSpeed } from '../src/world/walker';
+import { Vector2 } from 'three';
+import { Walker, sprintSpeed, walkSpeed, warpPath } from '../src/world/walker';
 import { PadSwitch } from '../src/world/pads';
 import {
   adjacentStop,
@@ -14,6 +15,41 @@ import {
 function advance(walker, frames, yaw = 0) {
   for (let i = 0; i < frames; i++) walker.update(1 / 60, yaw);
 }
+
+test('warps follow the dashed branches and center line between every pair of stops', () => {
+  for (const aspect of [1.6, 390 / 844]) {
+    const stops = [new Vector2(), ...places.map((p, i) => new Vector2(cardX(i, aspect), p.z))];
+    for (const from of stops) {
+      for (const to of stops) {
+        const path = warpPath(from, to, aspect);
+        expect(path.getPoint(0).distanceTo(from)).toBeCloseTo(0);
+        expect(path.getPoint(1).distanceTo(to)).toBeCloseTo(0);
+        if (from === to) continue;
+        const distance = Math.abs(from.x) + Math.abs(to.y - from.y) + Math.abs(to.x);
+        expect(path.getLength()).toBeCloseTo(distance);
+        const exit = path.getPoint(Math.abs(from.x) / distance);
+        const entry = path.getPoint(1 - Math.abs(to.x) / distance);
+        expect(exit.distanceTo(new Vector2(0, from.y))).toBeCloseTo(0);
+        expect(entry.distanceTo(new Vector2(0, to.y))).toBeCloseTo(0);
+        const middle = path.getPoint((Math.abs(from.x) + Math.abs(to.y - from.y) / 2) / distance);
+        expect(middle.x).toBeCloseTo(0);
+        expect(middle.y).toBeCloseTo((from.y + to.y) / 2);
+      }
+    }
+  }
+});
+
+test('warps rejoin a nearby branch and travel directly between project pads', () => {
+  const x = cardX(1, 1.6);
+  const left = new Vector2(x - padOffset, projectZ);
+  const right = new Vector2(x + padOffset, projectZ);
+  const across = warpPath(left, right, 1.6);
+  expect(across.getLength()).toBeCloseTo(2 * padOffset);
+  expect(across.getPoint(0.5).x).toBeCloseTo(x);
+  const offPath = new Vector2(left.x, projectZ + 2);
+  const home = warpPath(offPath, new Vector2(), 1.6);
+  expect(home.getPoint(2 / home.getLength()).distanceTo(left)).toBeCloseTo(0);
+});
 
 test('walking the center path in either direction never opens a card', () => {
   for (const aspect of [1.6, 390 / 844, 360 / 900]) {

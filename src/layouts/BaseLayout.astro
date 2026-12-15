@@ -1,4 +1,5 @@
 ---
+import ViewLoader from '@/components/ViewLoader.astro';
 import World from '@/components/World.astro';
 import Header from '@/components/Header.astro';
 import Footer from '@/components/Footer.astro';
@@ -70,6 +71,7 @@ const structuredData = [...baseStructuredData, ...(Array.isArray(jsonLd) ? jsonL
         const params = new URLSearchParams(location.search);
         const requested = params.get('view');
         const mode = ['classic', 'world'].includes(requested) ? requested : null;
+        if (mode) document.documentElement.dataset.loadingView = mode;
         let preference;
         try {
           if (mode) localStorage.setItem('portfolio-view', mode);
@@ -107,6 +109,7 @@ const structuredData = [...baseStructuredData, ...(Array.isArray(jsonLd) ? jsonL
     ))}
   </head>
   <body class:list={['font-sans min-h-screen flex flex-col', { 'portfolio-page': Astro.url.pathname === '/' }]}>
+    <ViewLoader />
     {Astro.url.pathname === '/' && <World />}
     <Header />
     <CodeBlockEnhancer />

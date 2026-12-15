@@ -18,14 +18,14 @@ const imagePath = (image: string) => `/img/projects/${image.includes('.') ? imag
   {projects.map((project, index) => {
     const primaryUrl = project.url || project.githubUrl;
     return (
-      <article class="project-item group" data-reveal style={`--reveal-delay: ${(index % 3) * 90}ms`}>
+      <article class="project-item group flex flex-col" data-reveal style={`--reveal-delay: ${(index % 3) * 90}ms`}>
         <a href={primaryUrl || undefined} target={primaryUrl ? '_blank' : undefined} rel={primaryUrl ? 'noreferrer' : undefined} class:list={['block overflow-hidden bg-neutral-100 dark:bg-neutral-900', !primaryUrl && 'pointer-events-none']} tabindex={primaryUrl ? undefined : -1}>
           <div class="aspect-[16/9] overflow-hidden">
             <img src={imagePath(project.image)} alt={`${project.name} project screenshot`} width="800" height="450" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.035]" />
           </div>
         </a>
 
-        <div class="project-content">
+        <div class="project-content flex grow flex-col">
           <div class="flex items-baseline justify-between gap-4">
             <div class="flex items-baseline gap-4">
               <Heading class="text-lg font-semibold tracking-tight text-neutral-950 dark:text-white sm:text-xl">{project.name}</Heading>
@@ -37,8 +37,8 @@ const imagePath = (image: string) => `/img/projects/${image.includes('.') ? imag
             )}
           </div>
           <p class="mt-4 max-w-xl leading-relaxed text-neutral-600 dark:text-neutral-400">{project.description}</p>
-          <div class="mt-5 flex items-end justify-between gap-4">
-            <ul class="project-technologies text-xs leading-5 text-neutral-500 dark:text-neutral-400" aria-label="Tech stack">
+          <div class="mt-auto flex items-end justify-between gap-4 pt-5">
+            <ul class="project-technologies text-xs leading-5" aria-label="Tech stack">
               {project.technologies.map((technology) => <li><TechnologyLabel name={technology} /></li>)}
             </ul>
             {project.githubUrl && (

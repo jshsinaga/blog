@@ -1,8 +1,30 @@
-import { Vector2 } from 'three';
+import { Path, Vector2 } from 'three';
 import { places, arrivalRadius, cardX } from './places';
 
 export const walkSpeed = 10;
 export const sprintSpeed = 17;
+
+// Rejoin the nearest dashed line after free walking. Path samples by total
+// distance, so a short branch takes less time than a long stretch of grid.
+export function warpPath(from: Vector2, to: Vector2, aspect: number) {
+  if (from.y === to.y) return new Path([from, to]);
+
+  const join = new Vector2(0, Math.max(places[places.length - 1].z, Math.min(0, from.y)));
+  for (const [i, place] of places.entries()) {
+    const end = cardX(i, aspect);
+    const x = Math.max(Math.min(0, end), Math.min(from.x, Math.max(0, end)));
+    const branch = new Vector2(x, place.z);
+    if (branch.distanceToSquared(from) < join.distanceToSquared(from)) join.copy(branch);
+  }
+
+  const path = new Path([from, join]);
+  if (join.y !== to.y) {
+    path.lineTo(0, join.y);
+    path.lineTo(0, to.y);
+  }
+  path.lineTo(to.x, to.y);
+  return path;
+}
 
 // Keep the same apex with a brisker, 440 ms flight.
 const gravity = 38;
