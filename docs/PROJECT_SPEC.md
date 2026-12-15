@@ -2,13 +2,15 @@
 
 ## Product and stack
 
-This is Joshua Palti Sinaga's personal portfolio and blog, built with Astro, Tailwind CSS v4, Astro Content Collections, and Bun. The homepage is the portfolio; `/blogs` is the blog archive.
+This is Joshua Palti Sinaga's personal portfolio and blog, built with Astro, Tailwind CSS v4, Astro Content Collections, and Bun. The homepage supports an interactive Three.js world and the original scrolling portfolio. `/blogs` is the blog archive.
 
 Astro is pinned to 7.2.0. Keep that version: earlier 6.x releases fail to build this project.
 
 ## Project map
 
 - `src/pages` - routes and pages.
+- `src/world` - map destinations, scene models, controls, and player movement.
+- `src/components/World.astro` and `src/styles/world.css` - interactive homepage controls and in-world content.
 - `src/components` - reusable Astro components.
 - `src/layouts` - page layouts.
 - `src/content/blogs` - Markdown blog posts.
@@ -32,12 +34,12 @@ Use Bun:
 bun install
 bun run dev
 bun run check
-bun test tests/related-posts.test.js
+bun test
 bun run build
 bun run preview
 ```
 
-Before finishing site changes, run `bun run check`, `bun test tests/related-posts.test.js`, and `bun run build`. The build runs `postbuild` (`pagefind --site dist`) and generates the Pagefind index in `dist/pagefind`. Navbar search results are available after a build; in development, the search modal shows a hint instead of results. Use a production preview when verifying Pagefind results.
+Before finishing site changes, run `bun run check`, `bun test`, and `bun run build`. The build runs `postbuild` (`pagefind --site dist`) and generates the Pagefind index in `dist/pagefind`. Navbar search results are available after a build; in development, the search modal shows a hint instead of results. Use a production preview when verifying Pagefind results.
 
 ## Implementation conventions
 

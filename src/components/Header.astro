@@ -46,6 +46,7 @@ const isActive = (href: string) => {
         ))}
       </ul>
 
+      <a href="/?view=world" class="world-link" title="Explore in 3D"><Icon name="heroicons:cube" class="h-4 w-4" />3D world</a>
       <a href={isHomepage ? '#contact' : '/#contact'} class="talk-link">Let's Talk <Icon name="heroicons:arrow-up-right" class="h-3 w-3" /></a>
 
       <div class="sm:hidden">
@@ -99,6 +100,8 @@ const isActive = (href: string) => {
   .portfolio-header ul a { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding-inline: 0; color: var(--folio-muted); }
   .portfolio-header ul a:hover, .portfolio-header ul .nav-active { color: var(--folio-ink); }
   .portfolio-header .nav-active::after { content: ''; position: absolute; width: 4px; height: 4px; border-radius: 50%; background: currentColor; left: calc(50% - 2px); bottom: 2px; }
+  .world-link {display:inline-flex;gap:6px;align-items:center;font-size:13px;min-height:44px;white-space:nowrap}
+  @media(max-width:1199px){.portfolio-header .talk-link{display:none}}
   .talk-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 20px; border: 1px solid var(--folio-line); border-radius: 30px; font-size: 13px; white-space: nowrap; transition: background 200ms; }
   .talk-link:hover { background: var(--color-neutral-100); }
   .portfolio-header #search-open, .portfolio-header #theme-toggle, .portfolio-header #mobile-menu-button { width: 44px; height: 44px; padding: 12px; color: var(--folio-muted); }

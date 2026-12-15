@@ -39,6 +39,7 @@
 
 <script is:inline>
   (() => {
+    if (document.documentElement.classList.contains('show-world')) return;
     // Document-level keydown handler for the '/' shortcut and 'Escape'.
     const onDocumentKeydown = (event) => {
       const modal = document.getElementById('search-modal');

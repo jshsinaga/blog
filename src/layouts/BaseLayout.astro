@@ -1,4 +1,5 @@
 ---
+import World from '@/components/World.astro';
 import Header from '@/components/Header.astro';
 import Footer from '@/components/Footer.astro';
 import CodeBlockEnhancer from '@/components/CodeBlockEnhancer.astro';
@@ -6,6 +7,7 @@ import ImageZoom from '@/components/ImageZoom.astro';
 import { seoData, socialLinks } from '@/data';
 import '@/styles/global.css';
 import '@/styles/portfolio.css';
+import '@/styles/world.css';
 import 'lenis/dist/lenis.css';
 
 type JsonLd = Record<string, unknown>;
@@ -63,6 +65,19 @@ const structuredData = [...baseStructuredData, ...(Array.isArray(jsonLd) ? jsonL
       const savedTheme = localStorage.getItem('theme');
       document.documentElement.classList.toggle('dark', savedTheme === 'dark');
     </script>
+    {Astro.url.pathname === '/' && (
+      <script is:inline>
+        const params = new URLSearchParams(location.search);
+        const requested = params.get('view');
+        const mode = ['classic', 'world'].includes(requested) ? requested : null;
+        let preference;
+        try {
+          if (mode) localStorage.setItem('portfolio-view', mode);
+          preference = localStorage.getItem('portfolio-view');
+        } catch {}
+        if ((mode || preference) !== 'classic') document.documentElement.classList.add('show-world');
+      </script>
+    )}
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -92,6 +107,7 @@ const structuredData = [...baseStructuredData, ...(Array.isArray(jsonLd) ? jsonL
     ))}
   </head>
   <body class:list={['font-sans min-h-screen flex flex-col', { 'portfolio-page': Astro.url.pathname === '/' }]}>
+    {Astro.url.pathname === '/' && <World />}
     <Header />
     <CodeBlockEnhancer />
     <ImageZoom />
@@ -99,7 +115,7 @@ const structuredData = [...baseStructuredData, ...(Array.isArray(jsonLd) ? jsonL
     <script>
       import Lenis from 'lenis';
 
-      new Lenis({
+      if (!document.documentElement.classList.contains('show-world')) new Lenis({
         autoRaf: true,
         anchors: true,
         respectReducedMotion: true,

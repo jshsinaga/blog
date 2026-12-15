@@ -1,0 +1,226 @@
+---
+import { Icon } from 'astro-icon/components';
+import { Image } from 'astro:assets';
+import portrait from '@/assets/hero/joshua-mountains.jpg';
+import { places } from '@/world/places';
+import { projects } from '@/data/projects';
+import { seoData, socialLinks } from '@/data';
+
+const projectImage = (image: string) => '/img/projects/' + (image.includes('.') ? image : image + '.webp');
+const socials = [
+  ['GitHub', socialLinks.githubLink],
+  ['LinkedIn', socialLinks.linkedinLink],
+  ['Instagram', socialLinks.instagramLink],
+];
+---
+
+<div id="world" role="main" aria-label="Joshua’s interactive portfolio">
+  <canvas aria-hidden="true"></canvas>
+  <div class="intro">
+    <h1>
+      Joshua Palti <em>Sinaga</em>
+    </h1>
+    <p>Full-stack developer based in Indonesia</p>
+  </div>
+  <div class="toolbar">
+    <button class="wordmark" data-home aria-label="Return to start">
+      Jo
+    </button>
+    <a class="classic" href="/?view=classic">
+      <Icon name="heroicons:rectangle-group" />
+      Classic site
+    </a>
+    <button class="round theme" aria-label="Toggle color theme" title="Toggle color theme">
+      <Icon name="heroicons:moon" />
+      <Icon name="heroicons:sun" />
+    </button>
+  </div>
+  <nav class="route" aria-label="Portfolio stops">
+    <button data-home>Start</button>
+    {places.map((place) => (
+      <button data-go={place.id}>{place.name}</button>
+    ))}
+  </nav>
+  <div class="markers" aria-label="Portfolio cards" role="group">
+    {places.map((place) => (
+      <button class="preview" data-go={place.id} aria-label={`Visit ${place.name}`}>
+        <span class="sign-face">
+          {place.id === 'about' && <Image src={portrait} width={160} height={160} alt="" />}
+          {place.id === 'projects' && <img src={projectImage(projects[0].image)} alt="" />}
+          {place.id === 'contact' && (
+            <span class="symbol">
+              <Icon name="heroicons:envelope" />
+            </span>
+          )}
+          {place.id === 'blog' && (
+            <span class="symbol">
+              <Icon name="heroicons:document-text" />
+            </span>
+          )}
+          <span>
+            <strong>{place.name}</strong>
+            <small>{place.caption}</small>
+          </span>
+          <Icon name="heroicons:arrow-up-right" />
+        </span>
+      </button>
+    ))}
+  </div>
+  <div class="reading">
+    {places.map((place, index) => (
+      <section hidden data-section={place.id} aria-label={place.name}>
+        <div class="card-heading">
+          <h2 tabindex="-1">{place.name}</h2>
+          {place.id === 'projects' ? (
+            <div class="paging">
+              <button class="round prev" aria-label="Previous project">
+                <Icon name="heroicons:arrow-left" />
+              </button>
+              <span aria-live="polite">1 / {projects.length}</span>
+              <button class="round next" aria-label="Next project">
+                <Icon name="heroicons:arrow-right" />
+              </button>
+            </div>
+          ) : (
+            <span>
+              0{index + 1} / 0{places.length}
+            </span>
+          )}
+        </div>
+        {place.id === 'about' && (
+          <>
+            <div class="bio">
+              <Image src={portrait} alt="Joshua in the mountains" width={480} class="story-image" />
+              <div>
+                <h3>Hi, I’m Joshua.</h3>
+                <p>
+                  I build web and mobile apps in Indonesia and study Informatics Engineering at Institut
+                  Teknologi Sumatera.
+                </p>
+                <p>
+                  I started programming at sixteen and won first place at LKS North Sumatera. These days I’m
+                  also exploring AI and IoT.
+                </p>
+                <small>TypeScript · Go · Python · Flutter · PostgreSQL</small>
+              </div>
+            </div>
+          </>
+        )}
+        {place.id === 'projects' && (
+          <>
+            <div class="project-detail">
+              {projects.map((project, i) => (
+                <article hidden={i !== 0}>
+                  <img
+                    class="story-image"
+                    src={projectImage(project.image)}
+                    alt={project.name}
+                    loading="lazy"
+                  />
+                  <div>
+                    <h3>{project.name}</h3>
+                    <p>{project.description}</p>
+                    <small>{project.technologies.join(' · ')}</small>
+                    <div class="outlinks">
+                      {project.url && (
+                        <a href={project.url} target="_blank" rel="noreferrer">
+                          {' '}
+                          Visit project <Icon name="heroicons:arrow-up-right" />
+                        </a>
+                      )}
+                      {project.githubUrl && (
+                        <a href={project.githubUrl} target="_blank" rel="noreferrer">
+                          GitHub <Icon name="heroicons:arrow-up-right" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </>
+        )}
+        {place.id === 'blog' && (
+          <>
+            <h3>Notes from my work.</h3>
+            <p>Things I’ve built, problems I’ve solved, and what I’ve learned along the way.</p>
+            <a href="/blogs/">
+              Read the blog <Icon name="heroicons:arrow-up-right" />
+            </a>
+          </>
+        )}
+        {place.id === 'contact' && (
+          <>
+            <h3>Have something in mind?</h3>
+            <p>Whether you have a project in mind or just want to say hello, I’d love to hear from you.</p>
+            <a href={`mailto:${seoData.mailAddress}`}>
+              {seoData.mailAddress} <Icon name="heroicons:arrow-up-right" />
+            </a>
+            <div class="outlinks">
+              {socials.map(([name, url]) => (
+                <a href={url} target="_blank" rel="noreferrer">
+                  {name} <Icon name="heroicons:arrow-up-right" />
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+    ))}
+  </div>
+  <div class="pad-guide" hidden>
+    <span>Move Key onto the floor arrows to change projects</span>
+    <span class="pad-keys">
+      <kbd>A</kbd> <kbd>D</kbd>
+    </span>
+  </div>
+  <button class="continue">
+    <span>Scroll to explore</span>
+    <Icon name="heroicons:arrow-down" />
+  </button>
+  <div class="controls">
+    <div class="guidance">
+      <span>
+        <kbd>W</kbd>
+        <kbd>A</kbd>
+        <kbd>S</kbd>
+        <kbd>D</kbd> Move
+      </span>
+      <span>
+        <Icon name="heroicons:hand-raised" /> Drag to look
+      </span>
+      <span>
+        <kbd>Space</kbd> Jump
+      </span>
+    </div>
+    <div class="stick" role="group" aria-label="Drag to move">
+      <div></div>
+    </div>
+    <button class="round jump" aria-label="Jump">
+      <Icon name="heroicons:arrow-up" />
+    </button>
+    <div class="explore">
+      <button class="toggle" aria-expanded="false" aria-controls="destinations">
+        <Icon name="heroicons:map" />
+        Explore
+        <Icon name="heroicons:chevron-up" />
+      </button>
+      <div id="destinations" hidden>
+        <button data-home>Start</button>
+        {places.map((place) => (
+          <button data-go={place.id}>{place.name}</button>
+        ))}
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  if (document.documentElement.classList.contains('show-world')) {
+    import('@/world/game')
+      .then(({ start }) => start())
+      .catch((error) => {
+        console.error('Unable to start the 3D portfolio. Opening the classic site.', error);
+        location.replace('/?view=classic' + location.hash);
+      });
+  }
+</script>

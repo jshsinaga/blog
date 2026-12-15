@@ -3,7 +3,7 @@
 ## Site-wide visual identity
 
 - The portfolio defines the visual identity: restrained neutral surfaces, generous spacing, light display typography, subtle italic emphasis, and thin borders.
-- Use the same portfolio navbar and light/dark system on every route, including articles, tags, projects, about, and 404 pages.
+- Use the same portfolio navbar and light/dark system throughout the classic site, including articles, tags, projects, about, and 404 pages.
 - Keep the footer simple and centered. Keep the header clean, sticky, and readable.
 - Use Figtree for interface text and JetBrains Mono for code and appropriate small details, as configured in the shared layout and CSS.
 - Keep animations subtle, provide visible keyboard focus, and respect `prefers-reduced-motion`.
@@ -21,11 +21,18 @@
 
 Page and navbar backgrounds must agree across routes. Cards, search, tag/filter controls, and the article table of contents use the same neutral palette; raised surfaces may use its secondary tones.
 
-The shared navbar always contains **Jo**, Home, About, Projects, Blog, Contact, Let's Talk, search, and the theme toggle. Do not vary its appearance by route. Keep the navbar free of a bottom border. Mark the current route appropriately; Blog remains active on individual article routes. Homepage section links must work from other pages (`/#about`, `/#contact`).
+The classic navbar contains **Jo**, Home, About, Projects, Blog, Contact, 3D world, search, and the theme toggle. Show Let's Talk when space allows. Do not vary its appearance by route. Keep the navbar free of a bottom border. Mark the current route appropriately; Blog remains active on individual article routes. Homepage section links must work from other pages (`/#about`, `/#contact`).
 
 Preserve the mobile menu and Escape-to-close behavior, search button ID `search-open`, and theme button ID `theme-toggle`. Theme selection uses the `dark` class on `<html>` and the saved `localStorage` preference. Default to the white/light theme when no selection is saved; never consult the system color scheme.
 
-## Portfolio homepage
+## Interactive homepage
+
+- The default 3D view uses the same Figtree typography and monochrome colors. Keep the white horizon and fine grid quiet. Grid nodes lie flat on the floor. They brighten quickly at random, hold for one to five seconds, and fade quickly. Follow the saved dark theme.
+- Keep the rounded Jo keycap centered in third person. Support unrestricted movement across the grid with WASD, arrow keys, or a touch joystick. Drag to turn the camera.
+- Keep the path straight from Start to About, Projects, Contact, and Blog. Anchor compact previews beside the path with fixed orientations. Approaching a stop opens one readable section above the mascot. Walking away restores its preview. Support scrolling and swiping between stops. Display the original image colors. Projects shows one complete project at a time with previous and next controls. Explain how to step on the matching floor buttons, which trigger once per press. Blog links to the reading layout. Provide a route indicator on desktop and an Explore menu on touchscreens for direct access.
+- Skip automatic travel animations and ambient movement under reduced motion. Keep a visible Classic site switch and a 3D world link back. Remember the choice and use the original homepage when WebGL2 is unavailable.
+
+## Classic portfolio homepage
 
 - `src/pages/index.astro` composes `PortfolioHero.astro`, `PortfolioAbout.astro`, `ProjectGallery.astro`, recent blog posts, and `PortfolioContact.astro`.
 - Keep the hero portrait in a simple rounded rectangular frame, relatively narrow on desktop (currently 31% width). Do not restore an organic cutout shape or a small secondary photo/icon.
