@@ -1,12 +1,31 @@
 import { expect, test } from 'bun:test';
 import { Vector2 } from 'three';
-import { FloorLoop, cellSize, floorSpacing, halfWidth, hole } from '../src/world/floorLoop';
+import { FloorLoop, cellSize, floorSpacing, halfWidth, holePosition } from '../src/world/floorLoop';
 import { Walker, gravity } from '../src/world/walker';
 import { arrivalRadius, places, spacing } from '../src/world/places';
 
+const hole = holePosition(16 / 9);
+
+test('the opening stays on grid lines and moves farther right on wide screens', () => {
+  const phone = holePosition(390 / 844);
+  expect(hole.x).toBeGreaterThan(phone.x);
+  for (const center of [phone, holePosition(4 / 3), hole]) {
+    expect(center.x / cellSize).toBeCloseTo(Math.round(center.x / cellSize));
+    expect(center.y / cellSize).toBeCloseTo(Math.round(center.y / cellSize));
+    const fall = new FloorLoop(center);
+    const walker = new Walker();
+    walker.position.set(4 * cellSize, -6 * cellSize);
+    fall.update(walker, 1 / 60, 0, true);
+    expect(fall.active).toBe(false);
+    walker.position.copy(center);
+    fall.update(walker, 1 / 60, 0, true);
+    expect(fall.active).toBe(true);
+  }
+});
+
 test('the square leaves the path, small corner overlaps and jumps clear', () => {
   const walker = new Walker();
-  const fall = new FloorLoop();
+  const fall = new FloorLoop(hole);
   for (const offset of [new Vector2(-hole.x, 0), new Vector2(halfWidth, halfWidth), new Vector2(2.1, 2.1)]) {
     walker.position.copy(hole).add(offset);
     fall.update(walker, 1 / 60, 0, true);
@@ -35,7 +54,7 @@ test('the square leaves the path, small corner overlaps and jumps clear', () => 
 test('half the base over any edge tips Jo inward, then he settles upright', () => {
   for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const walker = new Walker();
-    const fall = new FloorLoop();
+    const fall = new FloorLoop(hole);
     const outward = new Vector2(x, z);
     walker.position.copy(hole).addScaledVector(outward, halfWidth + 0.01);
     fall.update(walker, 1 / 60, 0, true);
@@ -59,7 +78,7 @@ test('half the base over any edge tips Jo inward, then he settles upright', () =
 test('falling uses normal gravity and keeps movement and grid alignment through both levels', () => {
   for (const dt of [1 / 120, 1 / 30, 0.075]) {
     const walker = new Walker();
-    const fall = new FloorLoop();
+    const fall = new FloorLoop(hole);
     walker.key('w', true);
     walker.key('d', true);
     walker.key('shift', true);
@@ -101,7 +120,7 @@ test('falling uses normal gravity and keeps movement and grid alignment through 
 
 test('reduced motion lands immediately in a different safe gap each time', () => {
   const walker = new Walker();
-  const fall = new FloorLoop();
+  const fall = new FloorLoop(hole);
   let lastGap = -1;
   for (let i = 0; i < 100; i++) {
     walker.position.copy(hole);

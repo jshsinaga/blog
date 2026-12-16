@@ -3,10 +3,15 @@ import { places, spacing } from './places';
 import { gravity, type Walker } from './walker';
 
 export const cellSize = 1.15;
-export const hole = new Vector2(4, -6).multiplyScalar(cellSize);
 export const halfWidth = 2 * cellSize;
 export const floorSpacing = 10.5;
 const belowCamera = 5.5; // Clear the 5.4-unit follow camera on both screen layouts.
+
+// Keep the opening on whole grid cells near the right edge of the Start view.
+export function holePosition(aspect: number) {
+  const across = Math.min(11, Math.max(5, Math.round(aspect * 6)));
+  return new Vector2(across, -9).multiplyScalar(cellSize);
+}
 
 const baseRadius = 0.7;
 // Moment of inertia per unit mass for a 1.4 by 0.9 keycap.
@@ -23,6 +28,8 @@ export class FloorLoop {
   private spin = 0;
   private entrySpeed = 0;
   private gap = -1;
+
+  constructor(readonly hole: Vector2) {}
 
   reset(walker: Walker) {
     if (this.active) walker.height = walker.lift = 0;
@@ -50,6 +57,7 @@ export class FloorLoop {
   }
 
   update(walker: Walker, dt: number, yaw: number, animate: boolean) {
+    const { hole } = this;
     const descending = this.active && walker.height <= 0;
     const dx = hole.x - walker.position.x;
     const dz = hole.y - walker.position.y;

@@ -16,7 +16,7 @@ import { makePads, PadSwitch } from './pads';
 import { makeKey } from './keycap';
 import { shadow } from './models';
 import { grid } from './grid';
-import { FloorLoop } from './floorLoop';
+import { FloorLoop, holePosition } from './floorLoop';
 import { CapsLock, makeCapsLock, blockCenter } from './capsLock';
 import { makeTrails } from './trails';
 import { makeSounds } from './sounds';
@@ -30,7 +30,7 @@ export async function start() {
   const camera = new T.PerspectiveCamera(48, 1, 0.1, 120);
   camera.rotation.order = 'YXZ';
   const floor = grid(scene);
-  const fall = new FloorLoop();
+  const fall = new FloorLoop(floor.hole.value);
   const trails = makeTrails(scene);
   const sounds = makeSounds(root);
   const fill = new T.HemisphereLight(0xffffff, 0xaaaaaa, 1.65);
@@ -102,6 +102,7 @@ export async function start() {
       } else walker.position.x += shift;
     }
     pads.position.x = cardX(projectIndex, camera.aspect);
+    floor.hole.value.copy(holePosition(camera.aspect));
     floor.stops.value = places.map((_, i) => cardX(i, camera.aspect));
   }
   resize();

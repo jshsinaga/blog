@@ -1,11 +1,12 @@
 import * as T from 'three';
 import { places, spacing } from './places';
-import { cellSize, floorSpacing, halfWidth, hole } from './floorLoop';
+import { cellSize, floorSpacing, halfWidth } from './floorLoop';
 
 // All intersections share one plane. Screen-space derivatives keep distant
 // lines thin and fade them before they start aliasing near the horizon.
 export function grid(scene: T.Scene) {
   const uniforms = {
+    hole: { value: new T.Vector2() },
     upper: { value: 0 },
     time: { value: 0 },
     startup: { value: 0 },
@@ -44,10 +45,9 @@ export function grid(scene: T.Scene) {
     fragmentShader: `
       ${planes}
       uniform float time,dark,motion,startup;
-      uniform vec2 player;
+      uniform vec2 player, hole;
       uniform vec3 wave;
       uniform float stops[${places.length}];
-      const vec2 hole = vec2(${hole.x.toFixed(2)}, ${hole.y.toFixed(2)});
       const float halfWidth = ${halfWidth.toFixed(2)};
       const float cellSize = ${cellSize.toFixed(2)};
       float edgeDistance(vec2 p) {
@@ -133,13 +133,13 @@ export function grid(scene: T.Scene) {
           // Thin exposed edge of the upper grid.
           const float edgeWidth = .14;
           solid = -clearance < edgeWidth;
-          floorColor = mix(.28, floorColor, smoothstep(0., edgeWidth, -clearance));
+          floorColor = mix(.48, floorColor, smoothstep(0., edgeWidth, -clearance));
         } else if (rim < 0.) {
           float lip = edgeDistance(mix(pos, lowerPos, .16 / floorSpacing));
           solid = lip >= 0.;
-          float shade = 1. - smoothstep(-.95, 0., lip);
-          float lower = mix(.85, .14, dark) + ink * mix(-2.1, 1.8, dark);
-          floorColor = mix(mix(.16, .018, dark), lower * (.75 + .25 * shade), 1. - smoothstep(-aa, aa, lip));
+          // The lower grid shares the surface palette. Only the cut edge
+          // interrupts the lines visible through the opening.
+          floorColor = mix(floorColor, paper, smoothstep(-aa, aa, lip));
         } else {
           vec2 pixel = unit*cellSize;
           float route = path(vec2(pos.x,-pos.y), spacing*${places.length.toFixed(1)}, pixel);
