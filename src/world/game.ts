@@ -16,6 +16,7 @@ import { makePads, PadSwitch } from './pads';
 import { makeKey } from './keycap';
 import { shadow } from './models';
 import { grid } from './grid';
+import { FloorLoop } from './floorLoop';
 import { CapsLock, makeCapsLock, blockCenter } from './capsLock';
 import { makeTrails } from './trails';
 import { makeSounds } from './sounds';
@@ -29,6 +30,7 @@ export async function start() {
   const camera = new T.PerspectiveCamera(48, 1, 0.1, 120);
   camera.rotation.order = 'YXZ';
   const floor = grid(scene);
+  const fall = new FloorLoop();
   const trails = makeTrails(scene);
   const sounds = makeSounds(root);
   const fill = new T.HemisphereLight(0xffffff, 0xaaaaaa, 1.65);
@@ -129,7 +131,10 @@ export async function start() {
   };
   stick.onpointermove = move;
   stick.onlostpointercapture = release;
-  get('.jump').onclick = () => walker.jump();
+  function jump() {
+    if (!fall.active) walker.jump();
+  }
+  get('.jump').onclick = jump;
   let dragX = 0,
     dragY = 0,
     firstX = 0;
@@ -267,6 +272,7 @@ export async function start() {
     release();
     walker.clear();
     caps.reset();
+    fall.reset(walker);
     floor.wave.value.z = -10;
     const p = places[index];
     destinationIndex = index;
@@ -355,7 +361,7 @@ export async function start() {
       } else visit(-1);
     } else if (e.code === 'Space' && !(e.target as Element).closest('button,a')) {
       e.preventDefault();
-      if (!e.repeat) walker.jump();
+      if (!e.repeat) jump();
     }
   });
   window.addEventListener('keyup', (e) => walker.key(e.key.toLowerCase(), false));
@@ -368,7 +374,7 @@ export async function start() {
     const z = walker.position.y;
     // Direct selections open immediately. Walking only triggers a card
     // once Key crosses the stop's activation radius.
-    const index = travel < 1 ? destinationIndex : walker.section;
+    const index = travel < 1 ? destinationIndex : fall.active ? -1 : walker.section;
     if (index !== active) {
       sounds.section(index >= 0);
       active = index;
@@ -406,6 +412,7 @@ export async function start() {
   }
   let last = performance.now(),
     clock = 0,
+    keyYaw = 0,
     landingTime = Infinity,
     compression = 0;
   let startupElapsed = -Infinity;
@@ -424,6 +431,7 @@ export async function start() {
       walker.position.x,
       walker.position.y,
       walker.height,
+      fall.active,
       caps.amount,
       travel,
     ].join(',');
@@ -433,7 +441,7 @@ export async function start() {
     last = now;
     const animate = !reduced.matches;
     if (animate) clock += dt;
-    const airborne = walker.height > 0;
+    const airborne = walker.height > 0 || fall.active;
     const moving = walker.keys.size > 0 || walker.stick.lengthSq() > 0;
     if (moving) {
       travel = 1;
@@ -449,7 +457,7 @@ export async function start() {
       targetYaw = yaw = startAngle * (1 - progress);
     } else {
       yaw = animate ? T.MathUtils.damp(yaw, targetYaw, 15, dt) : targetYaw;
-      walker.update(dt, yaw);
+      fall.update(walker, dt, yaw, animate);
     }
     if (travel === 1) caps.update(walker.position, dt, animate);
     if (giant !== caps.on) {
@@ -461,7 +469,9 @@ export async function start() {
     const change = switches.update(x - pads.position.x, z, walker.height, travel === 1);
     if (change) project(change);
     const onPad = pads.update(dt, switches.held, animate);
-    const nearPads = 1 - T.MathUtils.smoothstep(Math.hypot(x - pads.position.x, z - projectZ), 3, 8);
+    const nearPads = fall.active
+      ? 0
+      : 1 - T.MathUtils.smoothstep(Math.hypot(x - pads.position.x, z - projectZ), 3, 8);
     // A little camera sway on sideways movement, independent of the
     // control direction. Only dragging changes the persistent heading.
     const lateral = walker.velocity.x * Math.cos(yaw) - walker.velocity.y * Math.sin(yaw);
@@ -491,30 +501,35 @@ export async function start() {
     const distance = (mobile ? 10.3 + zoom : 11) + (preview + caps.amount) * pullback;
     const followX = x + (pads.position.x - x) * (mobile ? 0.9 : 0.32) * nearPads;
     // At the entrance, leave clear space above the cards for the wordmark.
-    const entrance = (mobile ? 0.47 : 1) * (1 - T.MathUtils.smoothstep(-z, 0, spacing * 0.85));
+    const level = fall.active ? walker.height : 0;
+    const entrance =
+      (mobile ? 0.47 : 1) *
+      (1 - T.MathUtils.smoothstep(-z, 0, spacing * 0.85)) *
+      (1 - T.MathUtils.smoothstep(Math.abs(level), 0, 4));
     const eyeLevel = (mobile ? 5.25 + zoom * 0.43 : 5.4) - entrance * 1.1;
     const pitch = (mobile ? -0.23 : -0.235) + entrance * 0.122 + preview * 0.09;
     const heading = yaw + turnOffset;
     const lag = animate ? (mobile ? 0.025 : 0.045) * (1 - nearPads) : 0;
     camera.position.set(
       followX + Math.sin(heading) * distance - walker.velocity.x * lag,
-      eyeLevel + preview * pullback * 0.14 + caps.amount * (pullback * 0.4 + 0.95),
+      level + eyeLevel + preview * pullback * 0.14 + caps.amount * (pullback * 0.4 + 0.95),
       z + Math.cos(heading) * distance - walker.velocity.y * lag,
     );
     camera.rotation.set(pitch, heading, 0, 'YXZ');
     camera.updateMatrixWorld();
+    floor.upper.value = level < 0 ? 1 : 0;
     block.update(camera, caps.amount);
     if (moved) updateRoute();
     if (moved || cardsMoving) {
       const cardStep = animate ? dt / cardDuration : 1;
-      cardsMoving = cards.render(camera, distance, active, cardStep);
+      cardsMoving = cards.render(camera, distance, active, cardStep, level);
     }
     // Only the rendered key rebounds. Keep the physical feet grounded so
     // one landing cannot press a project arrow twice.
-    const landed = airborne && walker.height === 0;
-    if (!airborne && walker.height > 0) sounds.jump(giant);
+    const landed = airborne && walker.height === 0 && !fall.active;
+    if (!airborne && !fall.active && walker.height > 0) sounds.jump(giant);
     if (landed && !change) sounds.land(giant);
-    const distanceWalked = moving && !walker.height ? walker.velocity.length() * dt : 0;
+    const distanceWalked = moving && !fall.active && !walker.height ? walker.velocity.length() * dt : 0;
     sounds.walk(distanceWalked, giant, landed || change !== 0);
     if (landed && caps.on && animate) floor.wave.value.set(x, z, clock);
     if (landed) landingTime = 0;
@@ -528,23 +543,22 @@ export async function start() {
     key.scale.setScalar(size);
     key.position.set(x, 0.24 * size + onPad + heightAboveFloor + 0.038 * Math.sin(clock * 2.5), z);
     const facing = speed > 0.1 ? walker.facing : heading;
-    if (!animate) key.rotation.y = facing;
-    const turn = facing - key.rotation.y;
-    key.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 9));
-    key.rotation.x = 0.065 - (animate ? 0.12 * speed : 0);
+    const turn = facing - keyYaw;
+    keyYaw = animate ? keyYaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 9)) : facing;
+    key.rotation.set(0.065 - (animate ? 0.12 * speed : 0), keyYaw, 0, 'YXZ');
+    if (fall.tilt) key.rotateOnWorldAxis(fall.axis, fall.tilt);
     compression = animate && (change || landed) ? 0.135 : compression * Math.exp(-dt * 21);
     cap.position.y = -compression;
     for (const eye of eyes)
       eye.scale.y = 0.098 * (1 - 0.91 * Math.pow(Math.max(0, Math.cos(clock * 1.65 + 1)), 220));
-    if (animate && travel === 1)
+    if (animate && travel === 1 && !fall.active)
       trails.update(key, dt, speed, walker.height > 0, floor.dark.value, canvas.height);
     else trails.clear();
     shade.position.set(x + 0.06, 0.014, z - 0.04);
-    shade.scale.setScalar(size + heightAboveFloor * 0.35);
-    shade.material.opacity = 0.69 - (walker.height + rebound) * 0.39;
+    shade.scale.setScalar(size + Math.max(0, heightAboveFloor) * 0.35);
+    shade.material.opacity = fall.active && level <= 0 ? 0 : Math.max(0, 0.69 - (walker.height + rebound) * 0.39);
     renderer.render(scene, camera);
   }
-  key.rotation.order = 'YXZ';
   // Resolve start() only after the first complete frame is on the canvas.
   frame(performance.now());
   root.classList.add('live');

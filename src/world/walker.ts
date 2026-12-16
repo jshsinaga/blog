@@ -27,7 +27,7 @@ export function warpPath(from: Vector2, to: Vector2, aspect: number) {
 }
 
 // Keep the same apex with a brisker, 440 ms flight.
-const gravity = 38;
+export const gravity = 38;
 const launchSpeed = 8.4;
 
 const bindings: Record<string, string> = { arrowup: 'w', arrowleft: 'a', arrowdown: 's', arrowright: 'd' };
@@ -79,7 +79,7 @@ export class Walker {
     });
   }
 
-  update(dt: number, yaw: number) {
+  update(dt: number, yaw: number, ground = 0) {
     const pressed = (k: string) => Number(this.keys.has(k));
     const input = this.input
       .set(pressed('d') - pressed('a'), pressed('s') - pressed('w'))
@@ -99,9 +99,9 @@ export class Walker {
       const delta = Math.atan2(-this.velocity.x, -this.velocity.y) - this.facing;
       this.facing += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 14));
     }
-    if (this.height > 0 || this.lift > 0) {
-      this.height = Math.max(0, this.height + (this.lift - 0.5 * gravity * dt) * dt);
-      this.lift = this.height > 0 ? this.lift - gravity * dt : 0;
+    if (this.height > ground || this.lift > 0) {
+      this.height = Math.max(ground, this.height + (this.lift - 0.5 * gravity * dt) * dt);
+      this.lift = this.height > ground ? this.lift - gravity * dt : 0;
     }
   }
 }

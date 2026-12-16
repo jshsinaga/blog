@@ -71,7 +71,8 @@ export function createCards(scene: T.Scene, container: HTMLElement) {
         preview.hidden = open;
       });
     },
-    render(camera: T.PerspectiveCamera, distance: number, target: number, step: number) {
+    render(camera: T.PerspectiveCamera, distance: number, target: number, step: number, level: number) {
+      const visibility = 1 - T.MathUtils.smoothstep(Math.abs(level), 1, 4.8);
       const focal = (viewportHeight * camera.projectionMatrix.elements[5]) / 2;
       const top = camera.aspect <= 1 ? viewportHeight * 0.27 + 35 : viewportHeight * 0.31;
       const front = 5;
@@ -108,7 +109,7 @@ export function createCards(scene: T.Scene, container: HTMLElement) {
 
         const visible = T.MathUtils.smoothstep(depth / distance, 0.73, 1.11);
         const background = 1 - 0.65 * (dim - card.progress);
-        const opacity = T.MathUtils.lerp(visible * background, 1, t);
+        const opacity = T.MathUtils.lerp(visible * background * visibility, 1, t);
         face.element.style.opacity = String(opacity);
         face.element.style.visibility = opacity < 0.05 ? 'hidden' : 'visible';
         body.visible = opacity === 1 && t < 1;
@@ -116,7 +117,7 @@ export function createCards(scene: T.Scene, container: HTMLElement) {
         body.quaternion.copy(face.quaternion);
         body.scale.set(card.width, card.height, 2).multiplyScalar(scale);
         body.translateZ(-scale);
-        shade.material.opacity = 0.3 * (1 - t);
+        shade.material.opacity = 0.3 * (1 - t) * visibility;
       });
       renderer.render(layer, camera);
       return inFlight;

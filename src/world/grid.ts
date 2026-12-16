@@ -1,10 +1,12 @@
 import * as T from 'three';
 import { places, spacing } from './places';
+import { cellSize, floorSpacing, halfWidth, hole } from './floorLoop';
 
 // All intersections share one plane. Screen-space derivatives keep distant
 // lines thin and fade them before they start aliasing near the horizon.
 export function grid(scene: T.Scene) {
   const uniforms = {
+    upper: { value: 0 },
     time: { value: 0 },
     startup: { value: 0 },
     dark: { value: 0 },
@@ -13,23 +15,45 @@ export function grid(scene: T.Scene) {
     wave: { value: new T.Vector3(0, 0, -10) },
     motion: { value: 1 },
   };
+  const planes = `
+    uniform float upper;
+    varying vec2 pos, lowerPos, upperZW;
+    varying float clearance;
+    const float floorSpacing = ${floorSpacing.toFixed(1)};
+  `;
   const material = new T.ShaderMaterial({
     uniforms,
     vertexShader: `
-      varying vec2 pos;
+      ${planes}
       void main(){
         // Move the ground under the camera, keeping the pattern in world space.
         vec4 point=modelMatrix*vec4(position,1.);
         point.xz+=cameraPosition.xz;
-        pos=point.xz;
+        // Intersect each view ray with both parallel floors once per vertex.
+        // Below the rim, the lower plane carries the same pattern to the horizon.
+        point.y-=upper*floorSpacing;
+        vec2 ray = (point.xz - cameraPosition.xz) / (cameraPosition.y - point.y);
+        pos = point.xz + ray * point.y;
+        lowerPos = pos + ray * floorSpacing;
+        upperZW = (projectionMatrix * viewMatrix * vec4(pos.x, 0., pos.y, 1.)).zw;
+        // The near side of the upper floor would otherwise block the camera.
+        vec2 back = normalize(vec2(viewMatrix[0].z, viewMatrix[2].z));
+        clearance = upper > 0. && cameraPosition.y > 0. ? dot(cameraPosition.xz - pos, back) - 5.2 : 1. - 2.*upper;
         gl_Position=projectionMatrix*viewMatrix*point;
       }`,
     fragmentShader: `
-      varying vec2 pos;
+      ${planes}
       uniform float time,dark,motion,startup;
       uniform vec2 player;
       uniform vec3 wave;
       uniform float stops[${places.length}];
+      const vec2 hole = vec2(${hole.x.toFixed(2)}, ${hole.y.toFixed(2)});
+      const float halfWidth = ${halfWidth.toFixed(2)};
+      const float cellSize = ${cellSize.toFixed(2)};
+      float edgeDistance(vec2 p) {
+        vec2 d = abs(p - hole);
+        return max(d.x,d.y) - halfWidth;
+      }
       const float spacing = ${spacing.toFixed(1)};
       // Soft-edged dashes follow the center line and branch to each sheet.
       float path(vec2 p, float end, vec2 pixel) {
@@ -45,6 +69,7 @@ export function grid(scene: T.Scene) {
         return fract((q.x+q.y)*q.z);
       }
       void main(){
+        bool cut = clearance < 0.;
         // A giant landing sends a single expanding pulse through the grid.
         vec2 delta = pos - wave.xy;
         float age = time - wave.z;
@@ -56,13 +81,22 @@ export function grid(scene: T.Scene) {
           ring = (1. - smoothstep(0., 1.9, abs(front))) * (1. - smoothstep(.2, 1.25, age));
           surface -= delta / max(radius, .01) * ring * .62;
         }
-        vec2 grid=surface/1.15;
+        // Trace the camera ray through the opening to the next floor.
+        // Scale the pixel footprint too, before the grid jumps at the rim.
+        float rim = edgeDistance(pos);
+        float aa = max(.001, fwidth(rim) * .5);
+        vec2 unit = max(fwidth(surface) / cellSize, vec2(.0001));
+        vec2 lowerUnit = fwidth(lowerPos) / cellSize;
+        if (rim < 0. || cut) {
+          surface = lowerPos;
+          unit = lowerUnit;
+        }
+        vec2 grid=surface/cellSize;
         vec2 id=floor(grid+.5);
         vec2 cell=abs(grid-id);
-        vec2 unit=max(fwidth(grid),vec2(.0001));
         vec2 dist=cell/unit;
         float line=1.-smoothstep(.05,.96,min(dist.x,dist.y));
-        float range=length(pos-cameraPosition.xz);
+        float range=length((cut ? surface : pos)-cameraPosition.xz);
         float fade=1.-smoothstep(10.,40.,range);
         // Each intersection gets a staggered chance to light during a cycle.
         float t=time*motion+hash(id+11.)*7.;
@@ -71,13 +105,13 @@ export function grid(scene: T.Scene) {
         float phase=mod(t,7.);
         float pulse=step(.9,hash(seed))*smoothstep(0.,.17,phase)
                    *(1.-smoothstep(hold+.17,hold+.39,phase));
-        float nearKey=1.-smoothstep(0.,1.85,length(id*1.15-player));
+        float nearKey=1.-smoothstep(0.,1.85,length(id*cellSize-player));
         float power=max(max(pulse,nearKey*.47),ring);
 
         // Light the grid outwards from Key. Tiny timing offsets let individual
         // intersections blink without flashing the entire floor.
         if (startup < 1.) {
-          float front = startup * (22. + startup * 38.) - length(id * 1.15 - player);
+          float front = startup * (22. + startup * 38.) - length(id * cellSize - player);
           float tick = front - hash(id + 17.) * 3.;
           float blink = smoothstep(0., 1., tick) * (1. - smoothstep(2., 5., tick));
           power = max(power, blink * .8);
@@ -89,17 +123,39 @@ export function grid(scene: T.Scene) {
         // antialiasing width depends on the projected pixel size.
         float r=length(cell);
         float edge=max(.0001,fwidth(r)*.55);
-        float radius=.016+power*.062;
+        float radius=.016+power*(rim < 0. && !cut ? .12 : .062);
         float node=1.-smoothstep(radius-edge,radius+edge,r);
         float ink=fade*((.109+.26*ring)*line+node*(.19+power*.35)*min(1.,radius/edge));
-        vec2 pixel = unit*1.15;
-        float route = path(vec2(pos.x,-pos.y), spacing*${places.length.toFixed(1)}, pixel);
-        int stop = clamp(int(floor(-pos.y/spacing+.5)),1,${places.length});
-        float x = stops[stop-1];
-        float branch = path(vec2(pos.y+float(stop)*spacing, pos.x*sign(x)), abs(x), pixel.yx);
-        ink += (route+branch)*fade;
         float paper=mix(1.,.078,dark);
-        gl_FragColor=vec4(vec3(paper+ink*mix(-1.,.86,dark)),1.);
+        float floorColor = paper + ink * mix(-1., .86, dark);
+        bool solid = rim >= 0.;
+        if (cut) {
+          // Thin exposed edge of the upper grid.
+          const float edgeWidth = .14;
+          solid = -clearance < edgeWidth;
+          floorColor = mix(.28, floorColor, smoothstep(0., edgeWidth, -clearance));
+        } else if (rim < 0.) {
+          float lip = edgeDistance(mix(pos, lowerPos, .16 / floorSpacing));
+          solid = lip >= 0.;
+          float shade = 1. - smoothstep(-.95, 0., lip);
+          float lower = mix(.85, .14, dark) + ink * mix(-2.1, 1.8, dark);
+          floorColor = mix(mix(.16, .018, dark), lower * (.75 + .25 * shade), 1. - smoothstep(-aa, aa, lip));
+        } else {
+          vec2 pixel = unit*cellSize;
+          float route = path(vec2(pos.x,-pos.y), spacing*${places.length.toFixed(1)}, pixel);
+          int stop = clamp(int(floor(-pos.y/spacing+.5)),1,${places.length});
+          float x = stops[stop-1];
+          float branch = path(vec2(pos.y+float(stop)*spacing, pos.x*sign(x)), abs(x), pixel.yx);
+          floorColor += (route+branch)*fade*mix(-1., .86, dark);
+        }
+        // During a drop the mesh is on the lower level. Restore the depth
+        // of the upper surface and its lip wherever they block the view.
+        gl_FragDepth = gl_FragCoord.z;
+        if (upper > 0. && solid) {
+          gl_FragDepth = .5 + .5 * upperZW.x / upperZW.y;
+        }
+        float edgeLight = 1. - smoothstep(.025, .025 + aa, abs(rim));
+        gl_FragColor = vec4(vec3(mix(floorColor, .48, cut ? 0. : edgeLight * fade)), 1.);
       }`,
   });
   const mesh = new T.Mesh(new T.PlaneGeometry(200, 200), material);
