@@ -50,40 +50,61 @@ export function makePads(scene: T.Scene) {
   }
   path.closePath();
   const glyph = new T.ShapeGeometry(path);
-  const pads = [-1, 1].map((direction) => {
-    const base = new T.Group();
-    base.position.set(direction * padOffset, 0, projectZ);
-    group.add(base);
-    shadow(base, 3.1, 3.5, 0.58).position.y = 0.009;
-    const border = new T.Mesh(baseShape, frame);
-    border.position.y = 0.05;
-    const inset = new T.Mesh(insetShape, rim);
-    inset.position.y = 0.085;
-    const top = new T.Mesh(buttonShape, surface);
-    top.position.y = 0.245;
-    const arrow = new T.Mesh(glyph, white);
-    arrow.position.y = 0.132;
-    arrow.rotation.x = -Math.PI / 2;
-    arrow.rotation.z = direction < 0 ? Math.PI : 0;
-    top.add(arrow);
-    base.add(border, inset, top);
-    return { direction, top };
+  // Both switches use the same four layers. Batch the pair per layer,
+  // keeping the two top transforms independent for presses and picking.
+  const directions = [-1, 1];
+  const border = new T.InstancedMesh(baseShape, frame, 2);
+  const inset = new T.InstancedMesh(insetShape, rim, 2);
+  const top = new T.InstancedMesh(buttonShape, surface, 2);
+  const arrows = new T.InstancedMesh(glyph, white, 2);
+  group.add(border, inset, top, arrows);
+  group.position.z = projectZ;
+  const transform = new T.Matrix4();
+  const heights = [0.245, 0.245];
+  const flip = new T.Matrix4().makeRotationZ(Math.PI);
+
+  function positionTop(i: number, y: number) {
+    const x = directions[i] * padOffset;
+    top.setMatrixAt(i, transform.makeTranslation(x, y, 0));
+    transform.makeRotationX(-Math.PI / 2);
+    if (directions[i] < 0) transform.multiply(flip);
+    arrows.setMatrixAt(i, transform.setPosition(x, y + 0.132, 0));
+  }
+
+  directions.forEach((direction, i) => {
+    const x = direction * padOffset;
+    shadow(group, 3.1, 3.5, 0.58).position.set(x, 0.009, 0);
+    border.setMatrixAt(i, transform.makeTranslation(x, 0.05, 0));
+    inset.setMatrixAt(i, transform.makeTranslation(x, 0.085, 0));
+    positionTop(i, heights[i]);
   });
   const ray = new T.Raycaster();
   return {
     position: group.position,
     hit(pointer: T.Vector2, camera: T.Camera) {
       ray.setFromCamera(pointer, camera);
-      return pads.find(({ top }) => ray.intersectObject(top, false).length)?.direction ?? 0;
+      const id = ray.intersectObject(top, false)[0]?.instanceId;
+      return id === undefined ? 0 : directions[id];
     },
     update(dt: number, held: number, animate: boolean) {
       let lift = 0;
-      pads.forEach(({ direction, top }) => {
-        const pressed = held === direction;
+      let changed = false;
+      for (let i = 0; i < directions.length; i++) {
+        const pressed = held === directions[i];
         const target = pressed ? 0.042 : 0.245;
-        top.position.y = animate ? T.MathUtils.damp(top.position.y, target, pressed ? 32 : 17, dt) : target;
-        if (pressed) lift = top.position.y + 0.13;
-      });
+        if (heights[i] !== target) {
+          const y = animate ? T.MathUtils.damp(heights[i], target, pressed ? 32 : 17, dt) : target;
+          heights[i] = Math.abs(y - target) < 0.00001 ? target : y;
+          positionTop(i, heights[i]);
+          changed = true;
+        }
+        if (pressed) lift = heights[i] + 0.13;
+      }
+      if (changed) {
+        top.instanceMatrix.needsUpdate = arrows.instanceMatrix.needsUpdate = true;
+        top.computeBoundingSphere();
+        arrows.computeBoundingSphere();
+      }
       return lift;
     },
   };

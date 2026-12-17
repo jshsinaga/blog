@@ -54,6 +54,13 @@ export async function start() {
   const { key, cap, eyes, setCapsLock } = makeKey(scene);
   const shade = shadow(scene, 3.1, 2.25, 0.66);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const coarse = matchMedia('(pointer: coarse)');
+  let viewDirty = true;
+  function invalidate() {
+    viewDirty = true;
+  }
+  reduced.addEventListener('change', invalidate);
+  coarse.addEventListener('change', invalidate);
   const intro = get('.intro');
   const menu = get('#destinations');
   const toggle = get('.toggle');
@@ -64,6 +71,7 @@ export async function start() {
     width = 0,
     height = 0;
   function lighting() {
+    invalidate();
     const dark = document.documentElement.classList.contains('dark');
     const bg = dark ? 0x141414 : 0xffffff;
     scene.background = new T.Color(bg);
@@ -83,15 +91,23 @@ export async function start() {
   const from = new T.Vector2();
   let warp: T.Path;
   let travel = 1;
+  const stick = get('.stick');
+  const knob = get('.stick div');
+  let stickPointer: number | undefined;
+  let stickRect: DOMRect | undefined;
+  let knobDirty = false;
+
   function resize() {
+    invalidate();
+    stickRect = undefined;
     const previousAspect = walker.aspect;
     width = root.clientWidth;
     height = root.clientHeight;
     walker.aspect = camera.aspect = width / height;
     camera.fov = camera.aspect < 1 ? 57 : 52;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75, Math.sqrt(3000000 / (width * height))));
-    renderer.setSize(width, height, false);
+    const ratio = Math.min(devicePixelRatio, 1.75, Math.sqrt(3000000 / (width * height)));
+    renderer.setDrawingBufferSize(width, height, ratio);
     cards.resize(width, height);
     // Keep Key at the same card or on the same pad when the phone rotates.
     if (active >= 0) {
@@ -107,23 +123,23 @@ export async function start() {
   }
   resize();
   window.addEventListener('resize', resize);
-  const stick = get('.stick');
-  const knob = get('.stick div');
-  let stickPointer: number | undefined;
   function release() {
     stickPointer = undefined;
+    stickRect = undefined;
+    knobDirty = false;
     walker.stick.set(0, 0);
     knob.style.transform = '';
   }
   function move(e: PointerEvent) {
     if (e.pointerId !== stickPointer) return;
-    const rect = stick.getBoundingClientRect();
+    stickRect ??= stick.getBoundingClientRect();
+    const rect = stickRect;
     const radius = rect.width / 3;
-    const v = walker.stick
+    walker.stick
       .set(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2)
       .divideScalar(radius)
       .clampLength(0, 1);
-    knob.style.transform = 'translate(' + v.x * radius + 'px,' + v.y * radius + 'px)';
+    knobDirty = true;
   }
   stick.onpointerdown = (e) => {
     stickPointer = e.pointerId;
@@ -257,6 +273,7 @@ export async function start() {
     }
     get('.paging span').textContent = selected + 1 + ' / ' + articles.length;
     sections[projectIndex].scrollTop = 0;
+    invalidate();
     cards.resize(width, height);
   }
   get('.prev').onclick = () => project(-1);
@@ -268,6 +285,7 @@ export async function start() {
     startAngle = 0,
     focusSection = false;
   function visit(index: number, immediate = false, x = 0) {
+    invalidate();
     setMenu(false);
     trails.clear();
     release();
@@ -371,6 +389,10 @@ export async function start() {
     walker.clear();
   });
 
+  let currentStop: HTMLButtonElement | undefined;
+  function setHidden(element: HTMLElement, hidden: boolean) {
+    if (element.hidden !== hidden) element.hidden = hidden;
+  }
   function updateRoute() {
     const z = walker.position.y;
     // Direct selections open immediately. Walking only triggers a card
@@ -381,11 +403,11 @@ export async function start() {
       active = index;
       cards.setActive(active);
     }
-    hint.hidden = travel < 1 || !caps.near;
+    setHidden(hint, travel < 1 || !caps.near);
     const message = caps.on ? 'CAPS LOCK ON · Jump to shake the grid' : 'Walk into the key or tap it';
     if (hint.textContent !== message) hint.textContent = message;
-    guide.hidden = active !== projectIndex || (travel < 1 && walker.section !== projectIndex);
-    findPads.hidden = Math.abs(walker.position.x - pads.position.x) < 3.5 && Math.abs(z - projectZ) < 1.1;
+    setHidden(guide, active !== projectIndex || (travel < 1 && walker.section !== projectIndex));
+    setHidden(findPads, Math.abs(walker.position.x - pads.position.x) < 3.5 && Math.abs(z - projectZ) < 1.1);
     if (travel === 1 && focusSection) {
       sections[active]?.querySelector('h2')?.focus({ preventScroll: true });
       focusSection = false;
@@ -393,23 +415,28 @@ export async function start() {
     // Clear the title before a directly selected card reaches the foreground.
     const departing = travel < 1 && destinationIndex >= 0;
     const fade = departing ? (travel * travelDuration) / cardDuration : 0;
-    intro.style.opacity = String(Math.max(0, 1 - Math.max(fade, walker.position.length() / 4)));
-    const next = adjacentStop(z, 1, active);
-    const start = walker.position.length() < arrivalRadius;
-    route.forEach((button, i) => {
-      if (i === 0 ? start : i === active + 1) button.setAttribute('aria-current', 'step');
-      else button.removeAttribute('aria-current');
-    });
+    const radius = walker.position.length();
+    const opacity = String(Math.max(0, 1 - Math.max(fade, radius / 4)));
+    if (intro.style.opacity !== opacity) intro.style.opacity = opacity;
+
+    const start = radius < arrivalRadius;
+    const stop = start ? route[0] : active >= 0 ? route[active + 1] : undefined;
+    if (stop !== currentStop) {
+      currentStop?.removeAttribute('aria-current');
+      stop?.setAttribute('aria-current', 'step');
+      currentStop = stop;
+    }
     const last = active === places.length - 1 || awayFromRoute();
-    label.textContent = last
+    const text = last
       ? 'Back to start'
       : start
-        ? matchMedia('(pointer: coarse)').matches
+        ? coarse.matches
           ? 'Swipe up'
           : 'Scroll to explore'
-        : places[next].name;
+        : places[adjacentStop(z, 1, active)].name;
+    if (label.textContent !== text) label.textContent = text;
     onward.classList.toggle('at-end', last);
-    onward.hidden = travel < 1;
+    setHidden(onward, travel < 1);
   }
   let last = performance.now(),
     clock = 0,
@@ -418,26 +445,21 @@ export async function start() {
     compression = 0;
   let startupElapsed = -Infinity;
   let giant = false;
-  let previousView = '';
   let cardsMoving = false;
-  // Static views need no GPU work when ambient motion is disabled.
-  function viewSignature() {
-    return [
-      width,
-      height,
-      yaw,
-      turnOffset,
-      floor.dark.value,
-      reduced.matches,
-      walker.position.x,
-      walker.position.y,
-      walker.height,
-      fall.active,
-      caps.amount,
-      travel,
-    ].join(',');
-  }
+
   function frame(now: number) {
+    // Pointer events can arrive faster than the display refreshes.
+    if (knobDirty && stickRect) {
+      const radius = stickRect.width / 3;
+      knob.style.transform = `translate(${walker.stick.x * radius}px, ${walker.stick.y * radius}px)`;
+      knobDirty = false;
+    }
+    const previousYaw = yaw;
+    const previousTurn = turnOffset;
+    const previousTravel = travel;
+    const previousHeight = walker.height;
+    const previousSize = caps.amount;
+    const wasFalling = fall.active;
     const dt = T.MathUtils.clamp((now - last) / 1000, 0, 0.075);
     last = now;
     const animate = !reduced.matches;
@@ -461,7 +483,8 @@ export async function start() {
       fall.update(walker, dt, yaw, animate);
     }
     if (travel === 1) caps.update(walker.position, dt, animate);
-    if (giant !== caps.on) {
+    const giantChanged = giant !== caps.on;
+    if (giantChanged) {
       giant = caps.on;
       if (travel === 1) sounds.caps(giant);
     }
@@ -479,10 +502,14 @@ export async function start() {
     const turnTarget = -0.36 * T.MathUtils.clamp(lateral / walkSpeed, -1, 1) * (1 - nearPads);
     turnOffset = animate ? T.MathUtils.damp(turnOffset, turnTarget, 6, dt) : 0;
     if (Math.abs(turnOffset - turnTarget) < 0.0001) turnOffset = turnTarget;
-    const view = viewSignature();
-    const moved = view !== previousView;
-    if (!animate && !moved) return;
-    previousView = view;
+    const routeChanged =
+      viewDirty || previousTravel !== travel || wasFalling !== fall.active ||
+      !floor.player.value.equals(walker.position) || giantChanged;
+    const moved =
+      routeChanged || previousYaw !== yaw || previousTurn !== turnOffset ||
+      previousHeight !== walker.height || previousSize !== caps.amount;
+    if (!animate && !moved && !cardsMoving) return;
+    viewDirty = false;
     const speed = travel < 1 ? Math.sin(Math.PI * travel) : walker.velocity.length() / walkSpeed;
     floor.player.value.copy(walker.position);
     floor.time.value = clock;
@@ -490,38 +517,39 @@ export async function start() {
     startupElapsed = animate ? Math.min(startupElapsed + dt, 0.85) : 0.85;
     floor.startup.value = Math.max(0, startupElapsed / 0.85);
     floor.motion.value = Number(animate);
-    const mobile = camera.aspect < 1;
-
-    // On narrow screens keep both physical buttons within reach as Key
-    // steps sideways. Release the framing smoothly outside Projects.
-    const zoom = mobile ? nearPads * Math.max(0, Math.min(6, 6.0 / camera.aspect - 10.3)) : 0;
-    // Frame the full key on approach, then make room for the oversized mascot.
-    const approach = 1 - T.MathUtils.smoothstep(walker.position.distanceTo(blockCenter), 14, 23);
-    const preview = approach * (1 - caps.amount);
-    const pullback = mobile ? Math.max(8, 9 / camera.aspect - 10.3) : 6;
-    const distance = (mobile ? 10.3 + zoom : 11) + (preview + caps.amount) * pullback;
-    const followX = x + (pads.position.x - x) * (mobile ? 0.9 : 0.32) * nearPads;
-    // At the entrance, leave clear space above the cards for the wordmark.
-    const level = fall.active ? walker.height : 0;
-    const entrance =
-      (mobile ? 0.47 : 1) *
-      (1 - T.MathUtils.smoothstep(-z, 0, spacing * 0.85)) *
-      (1 - T.MathUtils.smoothstep(Math.abs(level), 0, 4));
-    const eyeLevel = (mobile ? 5.25 + zoom * 0.43 : 5.4) - entrance * 1.1;
-    const pitch = (mobile ? -0.23 : -0.235) + entrance * 0.122 + preview * 0.09;
     const heading = yaw + turnOffset;
-    const lag = animate ? (mobile ? 0.025 : 0.045) * (1 - nearPads) : 0;
-    camera.position.set(
-      followX + Math.sin(heading) * distance - walker.velocity.x * lag,
-      level + eyeLevel + preview * pullback * 0.14 + caps.amount * (pullback * 0.4 + 0.95),
-      z + Math.cos(heading) * distance - walker.velocity.y * lag,
-    );
-    camera.rotation.set(pitch, heading, 0, 'YXZ');
-    camera.updateMatrixWorld();
-    floor.upper.value = level < 0 ? 1 : 0;
-    block.update(camera, caps.amount);
-    if (moved) updateRoute();
+    if (routeChanged) updateRoute();
+    // Idle blinking and grid pulses do not move the camera or the sheets.
     if (moved || cardsMoving) {
+      const mobile = camera.aspect < 1;
+
+      // On narrow screens keep both physical buttons within reach as Key
+      // steps sideways. Release the framing smoothly outside Projects.
+      const zoom = mobile ? nearPads * Math.max(0, Math.min(6, 6.0 / camera.aspect - 10.3)) : 0;
+      // Frame the full key on approach, then make room for the oversized mascot.
+      const approach = 1 - T.MathUtils.smoothstep(walker.position.distanceTo(blockCenter), 14, 23);
+      const preview = approach * (1 - caps.amount);
+      const pullback = mobile ? Math.max(8, 9 / camera.aspect - 10.3) : 6;
+      const distance = (mobile ? 10.3 + zoom : 11) + (preview + caps.amount) * pullback;
+      const followX = x + (pads.position.x - x) * (mobile ? 0.9 : 0.32) * nearPads;
+      // At the entrance, leave clear space above the cards for the wordmark.
+      const level = fall.active ? walker.height : 0;
+      const entrance =
+        (mobile ? 0.47 : 1) *
+        (1 - T.MathUtils.smoothstep(-z, 0, spacing * 0.85)) *
+        (1 - T.MathUtils.smoothstep(Math.abs(level), 0, 4));
+      const eyeLevel = (mobile ? 5.25 + zoom * 0.43 : 5.4) - entrance * 1.1;
+      const pitch = (mobile ? -0.23 : -0.235) + entrance * 0.122 + preview * 0.09;
+      const lag = animate ? (mobile ? 0.025 : 0.045) * (1 - nearPads) : 0;
+      camera.position.set(
+        followX + Math.sin(heading) * distance - walker.velocity.x * lag,
+        level + eyeLevel + preview * pullback * 0.14 + caps.amount * (pullback * 0.4 + 0.95),
+        z + Math.cos(heading) * distance - walker.velocity.y * lag,
+      );
+      camera.rotation.set(pitch, heading, 0, 'YXZ');
+      camera.updateMatrixWorld();
+      floor.upper.value = level < 0 ? 1 : 0;
+      block.update(camera, caps.amount);
       const cardStep = animate ? dt / cardDuration : 1;
       cardsMoving = cards.render(camera, distance, active, cardStep, level);
     }
@@ -550,20 +578,26 @@ export async function start() {
     if (fall.tilt) key.rotateOnWorldAxis(fall.axis, fall.tilt);
     compression = animate && (change || landed) ? 0.135 : compression * Math.exp(-dt * 21);
     cap.position.y = -compression;
-    for (const eye of eyes)
-      eye.scale.y = 0.098 * (1 - 0.91 * Math.pow(Math.max(0, Math.cos(clock * 1.65 + 1)), 220));
+    const blink = Math.pow(Math.max(0, Math.cos(clock * 1.65 + 1)), 220);
+    for (const eye of eyes) eye.scale.y = 0.098 * (1 - 0.91 * blink);
     if (animate && travel === 1 && !fall.active)
       trails.update(key, dt, speed, walker.height > 0, floor.dark.value, canvas.height);
     else trails.clear();
     shade.position.set(x + 0.06, 0.014, z - 0.04);
     shade.scale.setScalar(size + Math.max(0, heightAboveFloor) * 0.35);
-    shade.material.opacity = fall.active && level <= 0 ? 0 : Math.max(0, 0.69 - (walker.height + rebound) * 0.39);
+    shade.material.opacity = fall.active && walker.height <= 0 ? 0 : Math.max(0, 0.69 - (walker.height + rebound) * 0.39);
+    shade.visible = shade.material.opacity > 0;
     renderer.render(scene, camera);
   }
   // Resolve start() only after the first complete frame is on the canvas.
   frame(performance.now());
   root.classList.add('live');
-  renderer.setAnimationLoop(frame);
+  function syncVisibility() {
+    last = performance.now();
+    renderer.setAnimationLoop(document.hidden ? null : frame);
+  }
+  document.addEventListener('visibilitychange', syncVisibility);
+  syncVisibility();
 
   // Run once, in sync with the loading screen fading away. Direct visits
   // start immediately, without waiting for the switch animation.

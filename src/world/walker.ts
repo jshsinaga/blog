@@ -71,18 +71,19 @@ export class Walker {
 
   get section() {
     const { x, y: z } = this.position;
-    return places.findIndex((place, i) => {
+    for (let i = 0; i < places.length; i++) {
       const center = cardX(i, this.aspect);
       // Leave the center path clear even when narrow screens bring cards closer.
       const radius = Math.min(arrivalRadius, Math.abs(center) * 0.86);
-      return Math.hypot(x - center, z - place.cardZ) < radius;
-    });
+      if (Math.hypot(x - center, z - places[i].cardZ) < radius) return i;
+    }
+    return -1;
   }
 
   update(dt: number, yaw: number, ground = 0) {
-    const pressed = (k: string) => Number(this.keys.has(k));
+    const keys = this.keys;
     const input = this.input
-      .set(pressed('d') - pressed('a'), pressed('s') - pressed('w'))
+      .set(Number(keys.has('d')) - Number(keys.has('a')), Number(keys.has('s')) - Number(keys.has('w')))
       .add(this.stick)
       .clampLength(0, 1);
     if (input.lengthSq() > 0) {

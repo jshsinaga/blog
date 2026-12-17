@@ -68,14 +68,13 @@ export function makeCapsLock(scene: T.Scene) {
   const rim = new T.MeshStandardMaterial({ color: 0x171719 });
   const base = new T.Mesh(new RoundedBoxGeometry(9.6, 0.83, 9.6, 4, 0.23), rim);
   base.position.y = 0.43;
-  const key = new T.Mesh(new RoundedBoxGeometry(side, 9.25, side, 6, 0.55), [
-    shell,
-    shell,
-    shell,
-    shell,
-    face,
-    face,
-  ]);
+  // The four side faces and two legend faces are contiguous in the box.
+  const shape = new RoundedBoxGeometry(side, 9.25, side, 6, 0.55);
+  const split = shape.groups[4].start;
+  shape.clearGroups();
+  shape.addGroup(0, split, 0);
+  shape.addGroup(split, shape.attributes.position.count - split, 1);
+  const key = new T.Mesh(shape, [shell, face]);
   key.position.y = 5.4;
   group.add(base, key);
 

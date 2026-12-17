@@ -29,6 +29,9 @@ export function grid(scene: T.Scene) {
       void main(){
         // Move the ground under the camera, keeping the pattern in world space.
         vec4 point=modelMatrix*vec4(position,1.);
+        // The grid fades out at 40 units. Keep the full span during a
+        // drop so the lower plane can carry the upper floor's projection.
+        point.xz *= mix(41. / 100., 1., upper);
         point.xz+=cameraPosition.xz;
         // Intersect each view ray with both parallel floors once per vertex.
         // Below the rim, the lower plane carries the same pattern to the horizon.

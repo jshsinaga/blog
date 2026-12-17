@@ -6,6 +6,8 @@ export function makeTrails(scene: T.Scene) {
   const capacity = 40;
   const positions = new T.BufferAttribute(new Float32Array(capacity * 3), 3);
   const sizes = new T.BufferAttribute(new Float32Array(capacity), 1);
+  positions.setUsage(T.DynamicDrawUsage);
+  sizes.setUsage(T.DynamicDrawUsage);
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', positions);
   geometry.setAttribute('size', sizes);
@@ -58,6 +60,7 @@ export function makeTrails(scene: T.Scene) {
     dark: number,
     pixels: number,
   ) {
+    if (!dots.visible && !airborne && !speed) return;
     if (!dots.visible) previous.copy(key.position);
     const rate = Math.max(airborne ? 24 : 0, speed * 21);
     fraction += rate * dt;
