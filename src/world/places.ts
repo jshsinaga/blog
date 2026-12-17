@@ -14,15 +14,18 @@ export const places = [
 
 export const cardOffset = 12.8;
 export function cardWidth(aspect: number) {
-  return Math.min(10.6, 14 * aspect, Math.max(6.5, 8 * aspect));
+  // Leave room between the near previews for the two distant ones in portrait.
+  return Math.min(10.6, 8 * aspect);
 }
 
 // Frame the two distant sheets inside the gap between the nearer ones.
 export function cardX(index: number, aspect: number) {
   const side = index % 2 === 0 ? -1 : 1;
   const width = cardWidth(aspect);
-  if (index >= 2) return side * width * 0.58;
-  const available = (index === 0 ? 12.4 : 19.6) * aspect;
+  if (index >= 2) return side * width * (aspect <= 1 ? 0.75 : 0.58);
+  // Keep Projects in view on the approach as well as from Start.
+  const projectSpan = aspect <= 1 ? 16 : 19.6;
+  const available = (index === 0 ? 12.4 : projectSpan) * aspect;
   const offset = Math.min(cardOffset, available - width * 0.45);
   return side * (index === projectIndex ? Math.max(4.5, offset) : offset);
 }

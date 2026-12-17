@@ -61,9 +61,9 @@ export function createCards(scene: T.Scene, container: HTMLElement) {
         const scale = Math.min(cardWidth(aspect) / card.width, (aspect < 1 ? 4.15 : 5.8) / card.height);
         home.scale.setScalar(scale);
         home.position.x = shade.position.x = cardX(i, aspect);
-        home.position.y =
-          (card.height * scale) / 2 +
-          (i < 2 ? 0.85 : 6.55 - 4.95 * T.MathUtils.smoothstep(aspect, 0.75, 1.25));
+        // Align the bottom edges on portrait screens, regardless of content height.
+        const clearance = i < 2 ? 0.85 : 0.85 + 0.75 * T.MathUtils.smoothstep(aspect, 1, 1.25);
+        home.position.y = (card.height * scale) / 2 + clearance;
         card.radius = Math.hypot(card.width, card.height) * scale / 2 + 2 * scale;
         shade.scale.x = (scale * card.width) / 10.6;
       });
