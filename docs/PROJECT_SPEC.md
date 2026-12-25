@@ -2,7 +2,7 @@
 
 ## Product and stack
 
-This is Joshua Palti Sinaga's personal portfolio and blog, built with Astro, Tailwind CSS v4, Astro Content Collections, and Bun. The homepage supports an interactive Three.js world and the original scrolling portfolio. `/blogs` is the blog archive.
+This is Joshua Palti Sinaga's personal portfolio and blog, built with Astro, Tailwind CSS v4, Astro Content Collections, and Bun. The homepage opens the original scrolling portfolio by default and offers an interactive Three.js world. `/blogs` is the blog archive.
 
 Astro is pinned to 7.2.0. Keep that version: earlier 6.x releases fail to build this project.
 

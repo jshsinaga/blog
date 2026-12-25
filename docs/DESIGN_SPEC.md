@@ -27,7 +27,7 @@ Preserve the mobile menu and Escape-to-close behavior, search button ID `search-
 
 ## Interactive homepage
 
-- The default 3D view uses the same Figtree typography and monochrome colors. Keep the white horizon and fine grid quiet. Grid nodes lie flat on the floor. They brighten quickly at random, hold for one to five seconds, and fade quickly. Follow the saved dark theme.
+- The classic site is the default. The opt-in 3D view uses the same Figtree typography and monochrome colors. Keep the white horizon and fine grid quiet. Grid nodes lie flat on the floor. They brighten quickly at random, hold for one to five seconds, and fade quickly. Follow the saved dark theme.
 - Keep the rounded Jo keycap centered in third person. Support unrestricted movement across the grid with WASD, arrow keys, or a touch joystick. Drag to turn the camera.
 - Stack the control guide at the lower left and align the stop navigation at the lower right. On touchscreens, center the joystick between Explore and Jump.
 - Keep the path straight from Start to About, Projects, Contact, and Blog. Anchor compact previews beside the path with fixed orientations. Approaching a stop opens one readable section above the mascot. Walking away restores its preview. Support scrolling and swiping between stops. Display the original image colors. Projects shows one complete project at a time with previous and next controls. Keep the frame steady as the contents slide and fade in the selected direction. Switch instantly with reduced motion. Explain how to step on the matching floor buttons, which trigger once per press. Blog links to the reading layout. Provide a route indicator on desktop and an Explore menu on touchscreens for direct access.

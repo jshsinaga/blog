@@ -77,7 +77,7 @@ const structuredData = [...baseStructuredData, ...(Array.isArray(jsonLd) ? jsonL
           if (mode) localStorage.setItem('portfolio-view', mode);
           preference = localStorage.getItem('portfolio-view');
         } catch {}
-        if ((mode || preference) !== 'classic') document.documentElement.classList.add('show-world');
+        if ((mode || preference) === 'world') document.documentElement.classList.add('show-world');
       </script>
     )}
     <title>{pageTitle}</title>
