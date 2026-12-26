@@ -72,12 +72,7 @@ const structuredData = [...baseStructuredData, ...(Array.isArray(jsonLd) ? jsonL
         const requested = params.get('view');
         const mode = ['classic', 'world'].includes(requested) ? requested : null;
         if (mode) document.documentElement.dataset.loadingView = mode;
-        let preference;
-        try {
-          if (mode) localStorage.setItem('portfolio-view', mode);
-          preference = localStorage.getItem('portfolio-view');
-        } catch {}
-        if ((mode || preference) === 'world') document.documentElement.classList.add('show-world');
+        if (mode === 'world') document.documentElement.classList.add('show-world');
       </script>
     )}
     <title>{pageTitle}</title>

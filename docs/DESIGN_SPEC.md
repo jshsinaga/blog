@@ -36,7 +36,7 @@ Preserve the mobile menu and Escape-to-close behavior, search button ID `search-
 - When switching views, cover the viewport with the current theme and show the Jo loading indicator. Fade it away once the first scene frame or classic hero is ready. Respect reduced motion.
 - Keep sound effects specific to the 3D view. Use quiet key taps for movement and short tones for interactions. Start audio on a user gesture, provide a sound switch beside the theme button, and remember the setting.
 - On entry to 3D, pulse the grid nodes outward from Jo and briefly blink the controls into place. Skip this sequence with reduced motion.
-- Skip automatic travel animations and ambient movement under reduced motion. Keep a visible Classic site switch and a **3D** link back. Remember the choice and use the original homepage when WebGL2 is unavailable.
+- Skip automatic travel animations and ambient movement under reduced motion. Keep a visible Classic site switch and a **3D** link back. Do not remember the view choice: `/` always opens the classic site. Use the original homepage when WebGL2 is unavailable.
 
 ## Classic portfolio homepage
 
